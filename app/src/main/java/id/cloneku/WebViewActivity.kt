@@ -49,9 +49,11 @@ class WebViewActivity : Activity() {
         val root = GlassUi.column(this).apply {
             background = GlassUi.gradientBackground()
         }
+        GlassUi.applyBarInsets(root, 0, 0, 0, 0)
 
         // Toolbar kaca: nama akun + Minimize + Tutup
         val toolbar = GlassUi.row(this).apply {
+            layoutParams = GlassUi.matchWrap()
             setPadding(GlassUi.dp(this@WebViewActivity, 12), GlassUi.dp(this@WebViewActivity, 10),
                 GlassUi.dp(this@WebViewActivity, 12), GlassUi.dp(this@WebViewActivity, 10))
         }
@@ -60,10 +62,12 @@ class WebViewActivity : Activity() {
         }
         toolbar.addView(title)
         val minimizeBtn = GlassUi.glassButton(this, "Minimize").apply {
+            layoutParams = GlassUi.wrapWrap()
             setOnClickListener { minimize() }
         }
         toolbar.addView(minimizeBtn)
         val closeBtn = GlassUi.darkButton(this, "Tutup").apply {
+            layoutParams = GlassUi.wrapWrap()
             GlassUi.margins(this, GlassUi.dp(this@WebViewActivity, 8), 0, 0, 0)
             setOnClickListener { closeAndHarvest() }
         }
@@ -71,6 +75,7 @@ class WebViewActivity : Activity() {
         root.addView(toolbar)
 
         val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            layoutParams = GlassUi.matchWrap()
             max = 100
             visibility = android.view.View.GONE
         }

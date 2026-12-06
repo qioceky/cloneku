@@ -8,6 +8,8 @@ import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 /** Pembantu gaya Liquid Glass: gradasi mesh, kartu kaca frosted, tombol kaca gelap. */
 object GlassUi {
@@ -69,6 +71,8 @@ object GlassUi {
         setTextColor(Color.WHITE)
         background = darkGlassButton(context)
         isAllCaps = false
+        minWidth = 0
+        minimumWidth = 0
         setPadding(dp(context, 16), dp(context, 8), dp(context, 16), dp(context, 8))
     }
 
@@ -77,6 +81,8 @@ object GlassUi {
         setTextColor(Color.WHITE)
         background = glassPill(context, active = false)
         isAllCaps = false
+        minWidth = 0
+        minimumWidth = 0
         setPadding(dp(context, 14), dp(context, 8), dp(context, 14), dp(context, 8))
     }
 
@@ -90,12 +96,41 @@ object GlassUi {
     }
 
     fun margins(view: View, left: Int, top: Int, right: Int, bottom: Int) {
+        // Default WRAP_CONTENT: view tanpa LayoutParams tidak boleh menelan
+        // sisa lebar baris (bug v1.0.0: chevron & tombol Menu MATCH_PARENT
+        // mendesak kolom teks berbobot sampai lebar 0).
         val lp = (view.layoutParams as? LinearLayout.LayoutParams)
             ?: LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
         lp.setMargins(left, top, right, bottom)
         view.layoutParams = lp
+    }
+
+    fun matchWrap(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    )
+
+    fun wrapWrap(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.WRAP_CONTENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    )
+
+    /** Padding aman dari status bar & navigation bar (edge-to-edge targetSdk 35). */
+    fun applyBarInsets(view: View, baseLeftDp: Int, baseTopDp: Int, baseRightDp: Int, baseBottomDp: Int) {
+        val ctx = view.context
+        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(
+                dp(ctx, baseLeftDp) + bars.left,
+                dp(ctx, baseTopDp) + bars.top,
+                dp(ctx, baseRightDp) + bars.right,
+                dp(ctx, baseBottomDp) + bars.bottom
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(view)
     }
 }

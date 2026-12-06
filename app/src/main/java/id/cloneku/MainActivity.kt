@@ -57,9 +57,12 @@ class MainActivity : Activity() {
             setPadding(GlassUi.dp(this@MainActivity, 16), GlassUi.dp(this@MainActivity, 20),
                 GlassUi.dp(this@MainActivity, 16), GlassUi.dp(this@MainActivity, 16))
         }
+        GlassUi.applyBarInsets(root, 16, 20, 16, 16)
 
         // Header
-        val header = GlassUi.row(this)
+        val header = GlassUi.row(this).apply {
+            layoutParams = GlassUi.matchWrap()
+        }
         val logo = TextView(this).apply {
             text = "C"
             textSize = 24f
@@ -79,6 +82,7 @@ class MainActivity : Activity() {
         header.addView(titleCol)
 
         proxyChip = TextView(this).apply {
+            layoutParams = GlassUi.wrapWrap()
             textSize = 13f
             setTextColor(Color.WHITE)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -93,6 +97,7 @@ class MainActivity : Activity() {
 
         // Search + menu
         val searchRow = GlassUi.row(this).apply {
+            layoutParams = GlassUi.matchWrap()
             GlassUi.margins(this, 0, GlassUi.dp(this@MainActivity, 16), 0, 0)
         }
         val search = EditText(this).apply {
@@ -114,6 +119,7 @@ class MainActivity : Activity() {
         }
         searchRow.addView(search)
         val menuBtn = GlassUi.glassButton(this, "Menu").apply {
+            layoutParams = GlassUi.wrapWrap()
             GlassUi.margins(this, GlassUi.dp(this@MainActivity, 10), 0, 0, 0)
             setOnClickListener { showMainMenu(it) }
         }
@@ -122,6 +128,7 @@ class MainActivity : Activity() {
 
         // Tabs
         val tabs = GlassUi.row(this).apply {
+            layoutParams = GlassUi.matchWrap()
             GlassUi.margins(this, 0, GlassUi.dp(this@MainActivity, 14), 0, 0)
         }
         listOf(
@@ -154,7 +161,9 @@ class MainActivity : Activity() {
             )
             GlassUi.margins(this, 0, GlassUi.dp(this@MainActivity, 14), 0, 0)
         }
-        listContainer = GlassUi.column(this)
+        listContainer = GlassUi.column(this).apply {
+            layoutParams = GlassUi.matchWrap()
+        }
         scroll.addView(listContainer)
         root.addView(scroll)
 
@@ -219,6 +228,8 @@ class MainActivity : Activity() {
 
     private fun serviceHeader(svc: ServiceDef): View {
         val card = GlassUi.row(this).apply {
+            layoutParams = GlassUi.matchWrap()
+            minimumHeight = GlassUi.dp(this@MainActivity, 72)
             background = GlassUi.glassCard(this@MainActivity, 24)
             setPadding(GlassUi.dp(this@MainActivity, 14), GlassUi.dp(this@MainActivity, 12),
                 GlassUi.dp(this@MainActivity, 14), GlassUi.dp(this@MainActivity, 12))
@@ -249,28 +260,36 @@ class MainActivity : Activity() {
         card.addView(col)
 
         val addBtn = GlassUi.darkButton(this, "+").apply {
+            layoutParams = GlassUi.wrapWrap()
             setOnClickListener { addAccount(svc) }
         }
         card.addView(addBtn)
         val chevron = GlassUi.text(this, if (expandedServices.contains(svc.id)) "v" else ">", 16f, true, GlassUi.SUB)
-            .apply { GlassUi.margins(this, GlassUi.dp(this@MainActivity, 8), 0, 0, 0) }
+            .apply {
+                layoutParams = GlassUi.wrapWrap()
+                GlassUi.margins(this, GlassUi.dp(this@MainActivity, 8), 0, 0, 0)
+            }
         card.addView(chevron)
         return card
     }
 
     private fun accountCard(svc: ServiceDef, acc: Account): View {
         val card = GlassUi.column(this).apply {
+            layoutParams = GlassUi.matchWrap()
             background = GlassUi.glassCard(this@MainActivity, 24)
             setPadding(GlassUi.dp(this@MainActivity, 16), GlassUi.dp(this@MainActivity, 12),
                 GlassUi.dp(this@MainActivity, 16), GlassUi.dp(this@MainActivity, 14))
             GlassUi.margins(this, 0, 0, 0, GlassUi.dp(this@MainActivity, 10))
         }
-        val topRow = GlassUi.row(this)
+        val topRow = GlassUi.row(this).apply {
+            layoutParams = GlassUi.matchWrap()
+        }
         val name = GlassUi.text(this, acc.displayName(svc.name), 16f, bold = true).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         topRow.addView(name)
         val star = TextView(this).apply {
+            layoutParams = GlassUi.wrapWrap()
             text = if (acc.favorite) "★" else "☆"
             textSize = 20f
             setTextColor(if (acc.favorite) Color.parseColor("#FFD54F") else GlassUi.SUB)
@@ -284,6 +303,7 @@ class MainActivity : Activity() {
         card.addView(topRow)
 
         val btnRow = GlassUi.row(this).apply {
+            layoutParams = GlassUi.matchWrap()
             GlassUi.margins(this, 0, GlassUi.dp(this@MainActivity, 10), 0, 0)
         }
         val openBtn = GlassUi.darkButton(this, "BUKA").apply {
@@ -292,6 +312,7 @@ class MainActivity : Activity() {
         }
         btnRow.addView(openBtn)
         val moreBtn = GlassUi.glassButton(this, "...").apply {
+            layoutParams = GlassUi.wrapWrap()
             GlassUi.margins(this, GlassUi.dp(this@MainActivity, 10), 0, 0, 0)
             setOnClickListener { showAccountMenu(it, svc, acc) }
         }
@@ -427,7 +448,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Tentang CloneKu")
             .setMessage(
-                "CloneKu 1.0.0\n\n" +
+                "CloneKu 1.0.1\n\n" +
                     "Pengelola multi-akun WebView: Muse AI maks 1.000 akun, " +
                     "Instagram/Facebook/TikTok/YouTube/X/Threads maks 100, plus layanan kustom bebas.\n\n" +
                     "Isolasi akun memakai tukar cookie di satu WebView bersama. " +
@@ -443,8 +464,12 @@ class MainActivity : Activity() {
             setPadding(GlassUi.dp(this@MainActivity, 20), GlassUi.dp(this@MainActivity, 12),
                 GlassUi.dp(this@MainActivity, 20), 0)
         }
-        val nameInput = EditText(this).apply { hint = "Nama layanan (bebas)" }
+        val nameInput = EditText(this).apply {
+            layoutParams = GlassUi.matchWrap()
+            hint = "Nama layanan (bebas)"
+        }
         val urlInput = EditText(this).apply {
+            layoutParams = GlassUi.matchWrap()
             hint = "URL layanan, mis. https://contoh.com"
             inputType = InputType.TYPE_TEXT_VARIATION_URI
         }
@@ -493,19 +518,23 @@ class MainActivity : Activity() {
                 GlassUi.dp(this@MainActivity, 20), 0)
         }
         val hostInput = EditText(this).apply {
+            layoutParams = GlassUi.matchWrap()
             hint = "Host proxy, mis. proxy.contoh.com"
             setText(store.proxyHost())
         }
         val portInput = EditText(this).apply {
+            layoutParams = GlassUi.matchWrap()
             hint = "Port proxy"
             inputType = InputType.TYPE_CLASS_NUMBER
             if (store.proxyPort() > 0) setText(store.proxyPort().toString())
         }
         val userInput = EditText(this).apply {
+            layoutParams = GlassUi.matchWrap()
             hint = "Username (boleh kosong)"
             setText(store.proxyUsername())
         }
         val passInput = EditText(this).apply {
+            layoutParams = GlassUi.matchWrap()
             hint = "Password (boleh kosong)"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             setText(store.proxyPassword())
