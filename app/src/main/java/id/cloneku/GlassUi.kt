@@ -2,9 +2,9 @@ package id.cloneku
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -13,73 +13,63 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
-/** Pembantu gaya Liquid Glass: gradasi mesh, kartu kaca frosted, tombol kaca gelap. */
+/**
+ * Pembantu gaya Modern Minimal Soft (mockup C, dipilih user 2026-12-06):
+ * latar biru-abu pucat, kartu putih sudut 20 + border tipis, satu aksen indigo.
+ * Menggantikan gaya Liquid Glass v1.0.0–v1.1.0.
+ */
 object GlassUi {
 
-    val INK: Int = Color.WHITE
-    val SUB: Int = Color.parseColor("#DCE6F5")
-    val DARK_GLASS: Int = Color.parseColor("#141828")
+    val BG: Int = Color.parseColor("#F3F6FB")
+    val CARD: Int = Color.WHITE
+    val BORDER: Int = Color.parseColor("#E2E8F0")
+    val INK: Int = Color.parseColor("#1F2430")
+    val SUB: Int = Color.parseColor("#7A8194")
+    val ACCENT: Int = Color.parseColor("#4F46E5")
+    val ACCENT_INK: Int = Color.WHITE
+    val TILE_BG: Int = Color.parseColor("#EEF2FF")
+    val TILE_INK: Int = ACCENT
+    val STAR: Int = Color.parseColor("#F59E0B")
 
     fun dp(context: Context, value: Int): Int =
         (value * context.resources.displayMetrics.density).toInt()
 
-    fun gradientBackground(): GradientDrawable = GradientDrawable(
-        GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(
-            Color.parseColor("#2F6FED"),
-            Color.parseColor("#7C4DFF"),
-            Color.parseColor("#00BFA5")
-        )
-    )
+    fun appBackground(): Drawable = ColorDrawable(BG)
 
-    fun glassCard(context: Context, radiusDp: Int = 24): Drawable {
-        val base = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(context, radiusDp).toFloat()
-            setColor(Color.argb(64, 255, 255, 255))
-            setStroke(dp(context, 1), Color.argb(120, 255, 255, 255))
-        }
-        // Highlight tepi atas: gradasi putih memudar ke bawah di bagian atas kartu.
-        val highlight = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Color.argb(70, 255, 255, 255), Color.argb(0, 255, 255, 255))
-        ).apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(context, radiusDp).toFloat()
-        }
-        return LayerDrawable(arrayOf(base, highlight)).apply {
-            setLayerInset(1, dp(context, 1), dp(context, 1), dp(context, 1), dp(context, 40))
-        }
-    }
-
-    /** Tile squircle kaca untuk ikon layanan/logo (radius sedang, bukan pill penuh). */
-    fun glassTile(context: Context, radiusDp: Int = 16, active: Boolean = true): GradientDrawable =
+    fun card(context: Context, radiusDp: Int = 20): Drawable =
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(context, radiusDp).toFloat()
-            if (active) setColor(Color.argb(215, 255, 255, 255))
-            else setColor(Color.argb(56, 255, 255, 255))
-            setStroke(dp(context, 1), Color.argb(120, 255, 255, 255))
+            setColor(CARD)
+            setStroke(dp(context, 1), BORDER)
         }
 
-    fun darkGlassButton(context: Context): GradientDrawable =
+    /** Tile squircle untuk ikon layanan/logo (radius sedang, bukan pill penuh). */
+    fun tile(context: Context, radiusDp: Int = 14): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(context, radiusDp).toFloat()
+            setColor(TILE_BG)
+            setStroke(dp(context, 1), BORDER)
+        }
+
+    fun accentButton(context: Context): GradientDrawable =
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(context, 999).toFloat()
-            setColor(DARK_GLASS)
-            setStroke(dp(context, 1), Color.argb(90, 255, 255, 255))
+            setColor(ACCENT)
         }
 
-    fun glassPill(context: Context, active: Boolean): GradientDrawable =
+    fun pill(context: Context, active: Boolean): GradientDrawable =
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(context, 999).toFloat()
             if (active) {
-                setColor(Color.argb(210, 255, 255, 255))
+                setColor(ACCENT)
             } else {
-                setColor(Color.argb(48, 255, 255, 255))
+                setColor(CARD)
+                setStroke(dp(context, 1), BORDER)
             }
-            setStroke(dp(context, 1), Color.argb(110, 255, 255, 255))
         }
 
     fun text(context: Context, value: String, sizeSp: Float, bold: Boolean, color: Int = INK): TextView =
@@ -92,8 +82,8 @@ object GlassUi {
 
     fun darkButton(context: Context, label: String): Button = Button(context).apply {
         text = label
-        setTextColor(Color.WHITE)
-        background = darkGlassButton(context)
+        setTextColor(ACCENT_INK)
+        background = accentButton(context)
         isAllCaps = false
         minWidth = 0
         minimumWidth = 0
@@ -102,8 +92,8 @@ object GlassUi {
 
     fun glassButton(context: Context, label: String): Button = Button(context).apply {
         text = label
-        setTextColor(Color.WHITE)
-        background = glassPill(context, active = false)
+        setTextColor(INK)
+        background = pill(context, active = false)
         isAllCaps = false
         minWidth = 0
         minimumWidth = 0
@@ -112,7 +102,7 @@ object GlassUi {
 
     /**
      * Tombol baris ikon + label (label boleh null untuk ikon saja).
-     * dark=true: kaca gelap; dark=false: pill kaca terang.
+     * dark=true: aksen indigo; dark=false: putih berborder.
      */
     fun iconButton(
         context: Context,
@@ -125,16 +115,17 @@ object GlassUi {
     ): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
-        background = if (dark) darkGlassButton(context) else glassPill(context, active = false)
+        background = if (dark) accentButton(context) else pill(context, active = false)
         setPadding(dp(context, 14), dp(context, 9), dp(context, 14), dp(context, 9))
         isClickable = true
         isFocusable = true
-        addView(faIcon(context, glyph, iconSizeSp, Color.WHITE, brandsFont))
+        val fg = if (dark) ACCENT_INK else INK
+        addView(faIcon(context, glyph, iconSizeSp, fg, brandsFont))
         if (label != null) {
             addView(TextView(context).apply {
                 text = label
                 textSize = labelSizeSp
-                setTextColor(Color.WHITE)
+                setTextColor(fg)
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,

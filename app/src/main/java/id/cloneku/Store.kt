@@ -18,6 +18,9 @@ class Store(context: Context) {
     private val cookiePrefs: SharedPreferences =
         context.getSharedPreferences("cloneku_cookies", Context.MODE_PRIVATE)
 
+    /** Cache status sesi per akun (id akun -> punya cookie tersimpan). Null = perlu dibangun ulang. */
+    private var sessionCache: MutableMap<String, Boolean>? = null
+
     // ---------- Layanan ----------
     fun customServices(): List<ServiceDef> {
         val raw = prefs.getString(KEY_CUSTOM_SERVICES, null) ?: return emptyList()
@@ -108,6 +111,20 @@ class Store(context: Context) {
             else editor.putString(cookieKey(account, host), header)
         }
         editor.apply()
+        sessionCache = null
+    }
+
+    /** Apakah akun punya cookie tersimpan — dari cache memori, bukan baca prefs per kartu. */
+    fun hasSession(account: Account): Boolean {
+        val cache = sessionCache ?: mutableMapOf<String, Boolean>().also { built ->
+            cookiePrefs.all.keys.forEach { k ->
+                // kunci: cookies_<serviceId>:<accountId>_<host>
+                val id = k.substringAfter(":", "").substringBefore("_")
+                if (id.isNotEmpty()) built[id] = true
+            }
+            sessionCache = built
+        }
+        return cache[account.id] == true
     }
 
     fun cookiesOf(account: Account): Map<String, String> {
@@ -131,6 +148,7 @@ class Store(context: Context) {
         val editor = cookiePrefs.edit()
         cookiePrefs.all.keys.filter { it.startsWith(prefix) }.forEach { editor.remove(it) }
         editor.apply()
+        sessionCache = null
     }
 
     // ---------- Proxy ----------

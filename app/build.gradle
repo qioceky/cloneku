@@ -11,8 +11,8 @@ android {
         applicationId "id.cloneku"
         minSdk 24
         targetSdk 35
-        versionCode 3
-        versionName "1.1.0"
+        versionCode 4
+        versionName "1.2.0"
     }
 
     signingConfigs {
@@ -31,8 +31,9 @@ android {
             if (System.getenv("CLONEKU_STORE_FILE")) {
                 signingConfig signingConfigs.pinned
             }
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
             if (System.getenv("CLONEKU_STORE_FILE")) {

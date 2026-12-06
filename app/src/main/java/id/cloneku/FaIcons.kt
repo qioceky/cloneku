@@ -82,7 +82,7 @@ fun faIcon(
     context: Context,
     glyph: String,
     sizeSp: Float = 16f,
-    color: Int = android.graphics.Color.WHITE,
+    color: Int = GlassUi.INK,
     brandsFont: Boolean = false
 ): TextView = TextView(context).apply {
     text = glyph

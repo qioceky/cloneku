@@ -29,6 +29,8 @@ class MainActivity : Activity() {
     private lateinit var proxyChipLabel: TextView
     private var currentTab: ServiceCategory = ServiceCategory.AI
     private var searchQuery: String = ""
+    private val searchHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val searchRunnable = Runnable { renderList() }
     private val expandedServices = mutableSetOf<String>()
 
     private var pendingImportAccount: Account? = null
@@ -53,7 +55,7 @@ class MainActivity : Activity() {
     // ================= UI =================
     private fun buildUi() {
         val root = GlassUi.column(this).apply {
-            background = GlassUi.gradientBackground()
+            background = GlassUi.appBackground()
             setPadding(GlassUi.dp(this@MainActivity, 16), GlassUi.dp(this@MainActivity, 20),
                 GlassUi.dp(this@MainActivity, 16), GlassUi.dp(this@MainActivity, 16))
         }
@@ -63,8 +65,8 @@ class MainActivity : Activity() {
         val header = GlassUi.row(this).apply {
             layoutParams = GlassUi.matchWrap()
         }
-        val logo = faIcon(this, Fa.CLONE, 24f, GlassUi.DARK_GLASS).apply {
-            background = GlassUi.glassTile(this@MainActivity, 16, active = true)
+        val logo = faIcon(this, Fa.CLONE, 24f, GlassUi.TILE_INK).apply {
+            background = GlassUi.tile(this@MainActivity, 16)
             layoutParams = LinearLayout.LayoutParams(GlassUi.dp(this@MainActivity, 52), GlassUi.dp(this@MainActivity, 52))
         }
         header.addView(logo)
@@ -78,16 +80,16 @@ class MainActivity : Activity() {
 
         val proxyChip = GlassUi.row(this).apply {
             layoutParams = GlassUi.wrapWrap()
-            background = GlassUi.glassPill(this@MainActivity, active = false)
+            background = GlassUi.pill(this@MainActivity, active = false)
             setPadding(GlassUi.dp(this@MainActivity, 12), GlassUi.dp(this@MainActivity, 7),
                 GlassUi.dp(this@MainActivity, 12), GlassUi.dp(this@MainActivity, 7))
             isClickable = true
             setOnClickListener { toggleProxy() }
         }
-        proxyChip.addView(faIcon(this, Fa.SHIELD, 13f, Color.WHITE))
+        proxyChip.addView(faIcon(this, Fa.SHIELD, 13f, GlassUi.INK))
         proxyChipLabel = TextView(this).apply {
             textSize = 13f
-            setTextColor(Color.WHITE)
+            setTextColor(GlassUi.INK)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             layoutParams = GlassUi.wrapWrap().apply {
                 setMargins(GlassUi.dp(this@MainActivity, 7), 0, 0, 0)
@@ -103,7 +105,8 @@ class MainActivity : Activity() {
             GlassUi.margins(this, 0, GlassUi.dp(this@MainActivity, 16), 0, 0)
         }
         val searchBox = GlassUi.row(this).apply {
-            background = GlassUi.glassCard(this@MainActivity, 999)
+            elevation = GlassUi.dp(this@MainActivity, 2).toFloat()
+            background = GlassUi.card(this@MainActivity, 999)
             setPadding(GlassUi.dp(this@MainActivity, 16), GlassUi.dp(this@MainActivity, 4),
                 GlassUi.dp(this@MainActivity, 10), GlassUi.dp(this@MainActivity, 4))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -112,7 +115,7 @@ class MainActivity : Activity() {
         val search = EditText(this).apply {
             hint = "Cari akun..."
             setHintTextColor(GlassUi.SUB)
-            setTextColor(Color.WHITE)
+            setTextColor(GlassUi.INK)
             background = null
             setPadding(GlassUi.dp(this@MainActivity, 10), GlassUi.dp(this@MainActivity, 8),
                 GlassUi.dp(this@MainActivity, 6), GlassUi.dp(this@MainActivity, 8))
@@ -120,7 +123,9 @@ class MainActivity : Activity() {
             addTextChangedListener(object : TextWatcher {
                 override fun afterTextChanged(s: Editable?) {
                     searchQuery = s?.toString()?.trim()?.lowercase() ?: ""
-                    renderList()
+                    // Debounce 250 ms: daftar tidak dibangun ulang tiap ketikan.
+                    searchHandler.removeCallbacks(searchRunnable)
+                    searchHandler.postDelayed(searchRunnable, 250)
                 }
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -161,7 +166,7 @@ class MainActivity : Activity() {
                     renderList()
                 }
             }
-            btn.addView(faIcon(this, glyph, 14f, Color.WHITE))
+            btn.addView(faIcon(this, glyph, 14f, GlassUi.INK))
             btn.addView(TextView(this).apply {
                 text = label
                 textSize = 14f
@@ -197,8 +202,8 @@ class MainActivity : Activity() {
         for (i in 0 until tabs.childCount) {
             val btn = tabs.getChildAt(i) as LinearLayout
             val active = btn.tag == currentTab
-            btn.background = GlassUi.glassPill(this, active)
-            val color = if (active) GlassUi.DARK_GLASS else Color.WHITE
+            btn.background = GlassUi.pill(this, active)
+            val color = if (active) GlassUi.ACCENT_INK else GlassUi.INK
             (btn.getChildAt(0) as TextView).setTextColor(color)
             (btn.getChildAt(1) as TextView).setTextColor(color)
         }
@@ -260,7 +265,8 @@ class MainActivity : Activity() {
         val card = GlassUi.row(this).apply {
             layoutParams = GlassUi.matchWrap()
             minimumHeight = GlassUi.dp(this@MainActivity, 72)
-            background = GlassUi.glassCard(this@MainActivity, 24)
+            elevation = GlassUi.dp(this@MainActivity, 2).toFloat()
+            background = GlassUi.card(this@MainActivity, 20)
             setPadding(GlassUi.dp(this@MainActivity, 14), GlassUi.dp(this@MainActivity, 12),
                 GlassUi.dp(this@MainActivity, 14), GlassUi.dp(this@MainActivity, 12))
             GlassUi.margins(this, 0, 0, 0, GlassUi.dp(this@MainActivity, 10))
@@ -271,8 +277,8 @@ class MainActivity : Activity() {
             }
         }
         val (glyph, isBrands) = Fa.serviceIcon(svc.id)
-        val initial = faIcon(this, glyph, 21f, GlassUi.DARK_GLASS, brandsFont = isBrands).apply {
-            background = GlassUi.glassTile(this@MainActivity, 14, active = true)
+        val initial = faIcon(this, glyph, 21f, GlassUi.TILE_INK, brandsFont = isBrands).apply {
+            background = GlassUi.tile(this@MainActivity, 14)
             layoutParams = LinearLayout.LayoutParams(GlassUi.dp(this@MainActivity, 48), GlassUi.dp(this@MainActivity, 48))
         }
         card.addView(initial)
@@ -305,7 +311,8 @@ class MainActivity : Activity() {
     private fun accountCard(svc: ServiceDef, acc: Account): View {
         val card = GlassUi.column(this).apply {
             layoutParams = GlassUi.matchWrap()
-            background = GlassUi.glassCard(this@MainActivity, 24)
+            elevation = GlassUi.dp(this@MainActivity, 2).toFloat()
+            background = GlassUi.card(this@MainActivity, 20)
             setPadding(GlassUi.dp(this@MainActivity, 16), GlassUi.dp(this@MainActivity, 12),
                 GlassUi.dp(this@MainActivity, 16), GlassUi.dp(this@MainActivity, 14))
             GlassUi.margins(this, 0, 0, 0, GlassUi.dp(this@MainActivity, 10))
@@ -319,7 +326,7 @@ class MainActivity : Activity() {
         topRow.addView(name)
         val star = faIcon(
             this, Fa.STAR, 17f,
-            if (acc.favorite) Color.parseColor("#FFD54F") else GlassUi.SUB
+            if (acc.favorite) GlassUi.STAR else GlassUi.SUB
         ).apply {
             layoutParams = GlassUi.wrapWrap()
             setPadding(GlassUi.dp(this@MainActivity, 6), GlassUi.dp(this@MainActivity, 4),
@@ -333,7 +340,7 @@ class MainActivity : Activity() {
         topRow.addView(star)
         card.addView(topRow)
 
-        if (store.cookiesOf(acc).isNotEmpty()) {
+        if (store.hasSession(acc)) {
             val statusRow = GlassUi.row(this).apply {
                 layoutParams = GlassUi.matchWrap()
                 GlassUi.margins(this, 0, GlassUi.dp(this@MainActivity, 5), 0, 0)
@@ -495,7 +502,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Tentang CloneKu")
             .setMessage(
-                "CloneKu 1.1.0\n\n" +
+                "CloneKu 1.2.0\n\n" +
                     "Pengelola multi-akun WebView: Muse AI maks 1.000 akun, " +
                     "Instagram/Facebook/TikTok/YouTube/X/Threads maks 100, plus layanan kustom bebas.\n\n" +
                     "Isolasi akun memakai tukar cookie di satu WebView bersama. " +

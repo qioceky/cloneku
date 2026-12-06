@@ -47,7 +47,7 @@ class WebViewActivity : Activity() {
         account = store.accounts().firstOrNull { it.id == accountId } ?: run { finish(); return }
 
         val root = GlassUi.column(this).apply {
-            background = GlassUi.gradientBackground()
+            background = GlassUi.appBackground()
         }
         GlassUi.applyBarInsets(root, 0, 0, 0, 0)
 

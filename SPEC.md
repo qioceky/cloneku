@@ -23,4 +23,4 @@ Basis: clean-room dari perilaku teramati Muse Multi Akun 1.4, Ngewed Clone 0.3.1
 
 - Hanya via GitHub Actions (Gradle tidak bisa jalan di VM ini). Keystore JKS pin dibuat sebelum rilis pertama, master di `~/workspace/cloneku-signing/` (password tidak dicatat), secret di repo. Verifikasi rilis: conclusion run + artefak terunduh + apksigner resmi cocok pin.
 - Mockup tampilan dipilih user sebelum kode UI ditulis.
-- GAYA DIKUNCI user 2026-12-06: **D — Liquid Glass** (gradasi mesh biru→ungu→toska, kartu kaca frosted + border putih transparan, radius 22–28, tombol utama kaca gelap, chip/tab pill kaca), searah TunnelKu. Mockup: `mockup/D-liquid-glass.png`.
+- GAYA DIKUNCI user 2026-12-06: **C — Modern Minimal Soft** (latar biru-abu pucat #F3F6FB, kartu putih radius 20 + border tipis #E2E8F0 + elevasi lembut, satu aksen indigo #4F46E5, tile ikon #EEF2FF, teks gelap #1F2430). Menggantikan D — Liquid Glass (v1.0.0–v1.1.0) atas permintaan user "Ganti tema ke modern style minimalis". Mockup: `mockup/C-minimal-soft.png`.
