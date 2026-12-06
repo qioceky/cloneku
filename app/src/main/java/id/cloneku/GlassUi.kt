@@ -2,7 +2,9 @@ package id.cloneku
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -30,12 +32,34 @@ object GlassUi {
         )
     )
 
-    fun glassCard(context: Context, radiusDp: Int = 24): GradientDrawable =
-        GradientDrawable().apply {
+    fun glassCard(context: Context, radiusDp: Int = 24): Drawable {
+        val base = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(context, radiusDp).toFloat()
             setColor(Color.argb(64, 255, 255, 255))
-            setStroke(dp(context, 1), Color.argb(110, 255, 255, 255))
+            setStroke(dp(context, 1), Color.argb(120, 255, 255, 255))
+        }
+        // Highlight tepi atas: gradasi putih memudar ke bawah di bagian atas kartu.
+        val highlight = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.argb(70, 255, 255, 255), Color.argb(0, 255, 255, 255))
+        ).apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(context, radiusDp).toFloat()
+        }
+        return LayerDrawable(arrayOf(base, highlight)).apply {
+            setLayerInset(1, dp(context, 1), dp(context, 1), dp(context, 1), dp(context, 40))
+        }
+    }
+
+    /** Tile squircle kaca untuk ikon layanan/logo (radius sedang, bukan pill penuh). */
+    fun glassTile(context: Context, radiusDp: Int = 16, active: Boolean = true): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(context, radiusDp).toFloat()
+            if (active) setColor(Color.argb(215, 255, 255, 255))
+            else setColor(Color.argb(56, 255, 255, 255))
+            setStroke(dp(context, 1), Color.argb(120, 255, 255, 255))
         }
 
     fun darkGlassButton(context: Context): GradientDrawable =
@@ -84,6 +108,40 @@ object GlassUi {
         minWidth = 0
         minimumWidth = 0
         setPadding(dp(context, 14), dp(context, 8), dp(context, 14), dp(context, 8))
+    }
+
+    /**
+     * Tombol baris ikon + label (label boleh null untuk ikon saja).
+     * dark=true: kaca gelap; dark=false: pill kaca terang.
+     */
+    fun iconButton(
+        context: Context,
+        glyph: String,
+        label: String?,
+        dark: Boolean,
+        iconSizeSp: Float = 15f,
+        labelSizeSp: Float = 15f,
+        brandsFont: Boolean = false
+    ): LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+        background = if (dark) darkGlassButton(context) else glassPill(context, active = false)
+        setPadding(dp(context, 14), dp(context, 9), dp(context, 14), dp(context, 9))
+        isClickable = true
+        isFocusable = true
+        addView(faIcon(context, glyph, iconSizeSp, Color.WHITE, brandsFont))
+        if (label != null) {
+            addView(TextView(context).apply {
+                text = label
+                textSize = labelSizeSp
+                setTextColor(Color.WHITE)
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(dp(context, 8), 0, 0, 0) }
+            })
+        }
     }
 
     fun row(context: Context): LinearLayout = LinearLayout(context).apply {

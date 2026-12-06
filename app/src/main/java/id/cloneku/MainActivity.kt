@@ -26,7 +26,7 @@ class MainActivity : Activity() {
 
     private lateinit var store: Store
     private lateinit var listContainer: LinearLayout
-    private lateinit var proxyChip: TextView
+    private lateinit var proxyChipLabel: TextView
     private var currentTab: ServiceCategory = ServiceCategory.AI
     private var searchQuery: String = ""
     private val expandedServices = mutableSetOf<String>()
@@ -63,13 +63,8 @@ class MainActivity : Activity() {
         val header = GlassUi.row(this).apply {
             layoutParams = GlassUi.matchWrap()
         }
-        val logo = TextView(this).apply {
-            text = "C"
-            textSize = 24f
-            setTextColor(GlassUi.DARK_GLASS)
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            gravity = Gravity.CENTER
-            background = GlassUi.glassPill(this@MainActivity, active = true)
+        val logo = faIcon(this, Fa.CLONE, 24f, GlassUi.DARK_GLASS).apply {
+            background = GlassUi.glassTile(this@MainActivity, 16, active = true)
             layoutParams = LinearLayout.LayoutParams(GlassUi.dp(this@MainActivity, 52), GlassUi.dp(this@MainActivity, 52))
         }
         header.addView(logo)
@@ -81,17 +76,24 @@ class MainActivity : Activity() {
         titleCol.addView(GlassUi.text(this, "Semua akun, satu aplikasi", 14f, bold = false, color = GlassUi.SUB))
         header.addView(titleCol)
 
-        proxyChip = TextView(this).apply {
+        val proxyChip = GlassUi.row(this).apply {
             layoutParams = GlassUi.wrapWrap()
+            background = GlassUi.glassPill(this@MainActivity, active = false)
+            setPadding(GlassUi.dp(this@MainActivity, 12), GlassUi.dp(this@MainActivity, 7),
+                GlassUi.dp(this@MainActivity, 12), GlassUi.dp(this@MainActivity, 7))
+            isClickable = true
+            setOnClickListener { toggleProxy() }
+        }
+        proxyChip.addView(faIcon(this, Fa.SHIELD, 13f, Color.WHITE))
+        proxyChipLabel = TextView(this).apply {
             textSize = 13f
             setTextColor(Color.WHITE)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            gravity = Gravity.CENTER
-            background = GlassUi.glassPill(this@MainActivity, active = false)
-            setPadding(GlassUi.dp(this@MainActivity, 12), GlassUi.dp(this@MainActivity, 6),
-                GlassUi.dp(this@MainActivity, 12), GlassUi.dp(this@MainActivity, 6))
-            setOnClickListener { toggleProxy() }
+            layoutParams = GlassUi.wrapWrap().apply {
+                setMargins(GlassUi.dp(this@MainActivity, 7), 0, 0, 0)
+            }
         }
+        proxyChip.addView(proxyChipLabel)
         header.addView(proxyChip)
         root.addView(header)
 
@@ -100,13 +102,20 @@ class MainActivity : Activity() {
             layoutParams = GlassUi.matchWrap()
             GlassUi.margins(this, 0, GlassUi.dp(this@MainActivity, 16), 0, 0)
         }
+        val searchBox = GlassUi.row(this).apply {
+            background = GlassUi.glassCard(this@MainActivity, 999)
+            setPadding(GlassUi.dp(this@MainActivity, 16), GlassUi.dp(this@MainActivity, 4),
+                GlassUi.dp(this@MainActivity, 10), GlassUi.dp(this@MainActivity, 4))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        searchBox.addView(faIcon(this, Fa.SEARCH, 15f, GlassUi.SUB))
         val search = EditText(this).apply {
             hint = "Cari akun..."
             setHintTextColor(GlassUi.SUB)
             setTextColor(Color.WHITE)
-            background = GlassUi.glassCard(this@MainActivity, 999)
-            setPadding(GlassUi.dp(this@MainActivity, 18), GlassUi.dp(this@MainActivity, 10),
-                GlassUi.dp(this@MainActivity, 18), GlassUi.dp(this@MainActivity, 10))
+            background = null
+            setPadding(GlassUi.dp(this@MainActivity, 10), GlassUi.dp(this@MainActivity, 8),
+                GlassUi.dp(this@MainActivity, 6), GlassUi.dp(this@MainActivity, 8))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             addTextChangedListener(object : TextWatcher {
                 override fun afterTextChanged(s: Editable?) {
@@ -117,8 +126,9 @@ class MainActivity : Activity() {
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             })
         }
-        searchRow.addView(search)
-        val menuBtn = GlassUi.glassButton(this, "Menu").apply {
+        searchBox.addView(search)
+        searchRow.addView(searchBox)
+        val menuBtn = GlassUi.iconButton(this, Fa.BARS, "Menu", dark = false).apply {
             layoutParams = GlassUi.wrapWrap()
             GlassUi.margins(this, GlassUi.dp(this@MainActivity, 10), 0, 0, 0)
             setOnClickListener { showMainMenu(it) }
@@ -132,14 +142,16 @@ class MainActivity : Activity() {
             GlassUi.margins(this, 0, GlassUi.dp(this@MainActivity, 14), 0, 0)
         }
         listOf(
-            ServiceCategory.AI to "AI",
-            ServiceCategory.SOCIAL to "Media Sosial",
-            ServiceCategory.CUSTOM to "Akun"
-        ).forEach { (cat, label) ->
-            val btn = Button(this).apply {
-                text = label
-                isAllCaps = false
+            Triple(ServiceCategory.AI, "AI", Fa.ROBOT),
+            Triple(ServiceCategory.SOCIAL, "Media Sosial", Fa.HASHTAG),
+            Triple(ServiceCategory.CUSTOM, "Akun", Fa.USER)
+        ).forEach { (cat, label, glyph) ->
+            val btn = GlassUi.row(this).apply {
+                gravity = Gravity.CENTER
                 tag = cat
+                isClickable = true
+                setPadding(GlassUi.dp(this@MainActivity, 8), GlassUi.dp(this@MainActivity, 10),
+                    GlassUi.dp(this@MainActivity, 8), GlassUi.dp(this@MainActivity, 10))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     setMargins(0, 0, GlassUi.dp(this@MainActivity, 8), 0)
                 }
@@ -149,6 +161,15 @@ class MainActivity : Activity() {
                     renderList()
                 }
             }
+            btn.addView(faIcon(this, glyph, 14f, Color.WHITE))
+            btn.addView(TextView(this).apply {
+                text = label
+                textSize = 14f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                layoutParams = GlassUi.wrapWrap().apply {
+                    setMargins(GlassUi.dp(this@MainActivity, 7), 0, 0, 0)
+                }
+            })
             tabs.addView(btn)
         }
         root.addView(tabs)
@@ -174,15 +195,17 @@ class MainActivity : Activity() {
 
     private fun refreshTabs(tabs: LinearLayout) {
         for (i in 0 until tabs.childCount) {
-            val btn = tabs.getChildAt(i) as Button
+            val btn = tabs.getChildAt(i) as LinearLayout
             val active = btn.tag == currentTab
             btn.background = GlassUi.glassPill(this, active)
-            btn.setTextColor(if (active) GlassUi.DARK_GLASS else Color.WHITE)
+            val color = if (active) GlassUi.DARK_GLASS else Color.WHITE
+            (btn.getChildAt(0) as TextView).setTextColor(color)
+            (btn.getChildAt(1) as TextView).setTextColor(color)
         }
     }
 
     private fun refreshProxyChip() {
-        if (::proxyChip.isInitialized) proxyChip.text = ProxySettings.statusText(this)
+        if (::proxyChipLabel.isInitialized) proxyChipLabel.text = ProxySettings.statusText(this)
     }
 
     private fun renderList() {
@@ -212,10 +235,17 @@ class MainActivity : Activity() {
             if (expanded) {
                 accounts.forEach { acc -> listContainer.addView(accountCard(svc, acc)) }
                 if (accounts.isEmpty()) {
-                    listContainer.addView(
+                    val empty = GlassUi.column(this).apply {
+                        layoutParams = GlassUi.matchWrap()
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        setPadding(0, GlassUi.dp(this@MainActivity, 10), 0, GlassUi.dp(this@MainActivity, 14))
+                    }
+                    empty.addView(faIcon(this, Fa.CIRCLE_PLUS, 26f, GlassUi.SUB))
+                    empty.addView(
                         GlassUi.text(this, "Belum ada akun. Ketuk + untuk menambah.", 13f, false, GlassUi.SUB)
-                            .apply { GlassUi.margins(this, GlassUi.dp(this@MainActivity, 8), GlassUi.dp(this@MainActivity, 6), 0, GlassUi.dp(this@MainActivity, 10)) }
+                            .apply { GlassUi.margins(this, 0, GlassUi.dp(this@MainActivity, 8), 0, 0) }
                     )
+                    listContainer.addView(empty)
                 }
             }
         }
@@ -240,13 +270,9 @@ class MainActivity : Activity() {
                 renderList()
             }
         }
-        val initial = TextView(this).apply {
-            text = svc.name.take(1).uppercase()
-            textSize = 20f
-            setTextColor(GlassUi.DARK_GLASS)
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            gravity = Gravity.CENTER
-            background = GlassUi.glassPill(this@MainActivity, active = true)
+        val (glyph, isBrands) = Fa.serviceIcon(svc.id)
+        val initial = faIcon(this, glyph, 21f, GlassUi.DARK_GLASS, brandsFont = isBrands).apply {
+            background = GlassUi.glassTile(this@MainActivity, 14, active = true)
             layoutParams = LinearLayout.LayoutParams(GlassUi.dp(this@MainActivity, 48), GlassUi.dp(this@MainActivity, 48))
         }
         card.addView(initial)
@@ -259,16 +285,19 @@ class MainActivity : Activity() {
         col.addView(GlassUi.text(this, "$count/${svc.maxAccounts} akun", 13f, false, GlassUi.SUB))
         card.addView(col)
 
-        val addBtn = GlassUi.darkButton(this, "+").apply {
+        val addBtn = GlassUi.iconButton(this, Fa.PLUS, null, dark = true, iconSizeSp = 16f).apply {
             layoutParams = GlassUi.wrapWrap()
             setOnClickListener { addAccount(svc) }
         }
         card.addView(addBtn)
-        val chevron = GlassUi.text(this, if (expandedServices.contains(svc.id)) "v" else ">", 16f, true, GlassUi.SUB)
-            .apply {
-                layoutParams = GlassUi.wrapWrap()
-                GlassUi.margins(this, GlassUi.dp(this@MainActivity, 8), 0, 0, 0)
-            }
+        val chevron = faIcon(
+            this,
+            if (expandedServices.contains(svc.id)) Fa.CHEVRON_DOWN else Fa.CHEVRON_RIGHT,
+            13f, GlassUi.SUB
+        ).apply {
+            layoutParams = GlassUi.wrapWrap()
+            GlassUi.margins(this, GlassUi.dp(this@MainActivity, 8), 0, 0, 0)
+        }
         card.addView(chevron)
         return card
     }
@@ -288,11 +317,13 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         topRow.addView(name)
-        val star = TextView(this).apply {
+        val star = faIcon(
+            this, Fa.STAR, 17f,
+            if (acc.favorite) Color.parseColor("#FFD54F") else GlassUi.SUB
+        ).apply {
             layoutParams = GlassUi.wrapWrap()
-            text = if (acc.favorite) "★" else "☆"
-            textSize = 20f
-            setTextColor(if (acc.favorite) Color.parseColor("#FFD54F") else GlassUi.SUB)
+            setPadding(GlassUi.dp(this@MainActivity, 6), GlassUi.dp(this@MainActivity, 4),
+                GlassUi.dp(this@MainActivity, 6), GlassUi.dp(this@MainActivity, 4))
             setOnClickListener {
                 acc.favorite = !acc.favorite
                 store.updateAccount(acc)
@@ -302,16 +333,32 @@ class MainActivity : Activity() {
         topRow.addView(star)
         card.addView(topRow)
 
+        if (store.cookiesOf(acc).isNotEmpty()) {
+            val statusRow = GlassUi.row(this).apply {
+                layoutParams = GlassUi.matchWrap()
+                GlassUi.margins(this, 0, GlassUi.dp(this@MainActivity, 5), 0, 0)
+            }
+            statusRow.addView(faIcon(this, Fa.COOKIE, 12f, GlassUi.SUB))
+            statusRow.addView(
+                GlassUi.text(this, "Sesi tersimpan", 12f, false, GlassUi.SUB).apply {
+                    layoutParams = GlassUi.wrapWrap().apply {
+                        setMargins(GlassUi.dp(this@MainActivity, 6), 0, 0, 0)
+                    }
+                }
+            )
+            card.addView(statusRow)
+        }
+
         val btnRow = GlassUi.row(this).apply {
             layoutParams = GlassUi.matchWrap()
             GlassUi.margins(this, 0, GlassUi.dp(this@MainActivity, 10), 0, 0)
         }
-        val openBtn = GlassUi.darkButton(this, "BUKA").apply {
+        val openBtn = GlassUi.iconButton(this, Fa.OPEN_EXTERNAL, "BUKA", dark = true).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener { openAccount(svc, acc) }
         }
         btnRow.addView(openBtn)
-        val moreBtn = GlassUi.glassButton(this, "...").apply {
+        val moreBtn = GlassUi.iconButton(this, Fa.ELLIPSIS, null, dark = false, iconSizeSp = 16f).apply {
             layoutParams = GlassUi.wrapWrap()
             GlassUi.margins(this, GlassUi.dp(this@MainActivity, 10), 0, 0, 0)
             setOnClickListener { showAccountMenu(it, svc, acc) }
@@ -448,12 +495,13 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Tentang CloneKu")
             .setMessage(
-                "CloneKu 1.0.1\n\n" +
+                "CloneKu 1.1.0\n\n" +
                     "Pengelola multi-akun WebView: Muse AI maks 1.000 akun, " +
                     "Instagram/Facebook/TikTok/YouTube/X/Threads maks 100, plus layanan kustom bebas.\n\n" +
                     "Isolasi akun memakai tukar cookie di satu WebView bersama. " +
                     "Cookie tersimpan hanya di perangkat ini; file export/sync berisi cookie sesi, " +
-                    "jangan dibagikan ke orang lain. Password proxy tidak ikut file export/sync."
+                    "jangan dibagikan ke orang lain. Password proxy tidak ikut file export/sync.\n\n" +
+                    "Ikon: Font Awesome Free 6.5.2 (CC BY 4.0) — fontawesome.com"
             )
             .setPositiveButton("Tutup", null)
             .show()

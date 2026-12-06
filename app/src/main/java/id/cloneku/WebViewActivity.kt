@@ -61,12 +61,12 @@ class WebViewActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         toolbar.addView(title)
-        val minimizeBtn = GlassUi.glassButton(this, "Minimize").apply {
+        val minimizeBtn = GlassUi.iconButton(this, Fa.COMPRESS, "Minimize", dark = false).apply {
             layoutParams = GlassUi.wrapWrap()
             setOnClickListener { minimize() }
         }
         toolbar.addView(minimizeBtn)
-        val closeBtn = GlassUi.darkButton(this, "Tutup").apply {
+        val closeBtn = GlassUi.iconButton(this, Fa.XMARK, "Tutup", dark = true).apply {
             layoutParams = GlassUi.wrapWrap()
             GlassUi.margins(this, GlassUi.dp(this@WebViewActivity, 8), 0, 0, 0)
             setOnClickListener { closeAndHarvest() }
