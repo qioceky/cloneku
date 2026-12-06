@@ -1,0 +1,58 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.jetbrains.kotlin.android)
+}
+
+android {
+    namespace 'id.cloneku'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "id.cloneku"
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        // CloneKu: keystore tetap (JKS) dari secret CI sejak rilis pertama.
+        pinned {
+            storeFile file(System.getenv("CLONEKU_STORE_FILE") ?: "/nonexistent/cloneku-pinned.keystore")
+            storePassword System.getenv("CLONEKU_STORE_PASSWORD") ?: "android"
+            keyAlias System.getenv("CLONEKU_KEY_ALIAS") ?: "cloneku"
+            keyPassword System.getenv("CLONEKU_KEY_PASSWORD") ?: "android"
+            storeType "jks"
+        }
+    }
+
+    buildTypes {
+        release {
+            if (System.getenv("CLONEKU_STORE_FILE")) {
+                signingConfig signingConfigs.pinned
+            }
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            if (System.getenv("CLONEKU_STORE_FILE")) {
+                signingConfig signingConfigs.pinned
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+dependencies {
+    implementation libs.core.ktx
+    implementation libs.webkit
+    testImplementation libs.junit
+    testImplementation 'org.json:json:20240303'
+}
