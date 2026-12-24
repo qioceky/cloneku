@@ -1,17 +1,14 @@
 package id.cloneku
 
 import android.app.Activity
-import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
-import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Toast
 import java.io.BufferedReader
 import java.io.InputStreamReader
 
@@ -30,7 +27,7 @@ class MainActivity : Activity() {
     private val expandedServices = mutableSetOf<String>()
 
     private var settingsPanel: SettingsPanel? = null
-    private var settingsDialog: AlertDialog? = null
+    private var settingsDialog: Dialog? = null
 
     private var pendingImportAccount: Account? = null
     private var pendingImportAll = false
@@ -49,6 +46,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        PremiumToast.register(this, NavUi.NAV_CONTENT_CLEARANCE_DP)
         // Cookie bisa baru dipanen WebViewActivity: status sesi jangan basi.
         if (::store.isInitialized) store.invalidateSessionCache()
         refreshProxyChip()
@@ -241,7 +239,7 @@ class MainActivity : Activity() {
                 }
                 if (accounts.isEmpty()) {
                     listContainer.addView(
-                        HomeUi.emptyAccounts(this, svc.name) { addAccount(svc) }
+                        HomeUi.emptyAccounts(this, svc.name, svc.id) { addAccount(svc) }
                     )
                 }
             }
@@ -290,40 +288,38 @@ class MainActivity : Activity() {
     }
 
     private fun renameAccount(svc: ServiceDef, acc: Account) {
-        val input = EditText(this).apply {
-            setText(acc.nameOverride)
-            hint = "Kosong = ${acc.number} ${svc.name}"
-            setTextColor(GlassUi.INK)
-            setHintTextColor(GlassUi.SUB)
-        }
-        val dialog = ThemeManager.dialog(this)
-            .setTitle("Ganti nama akun")
-            .setView(input)
-            .setPositiveButton("Simpan") { _, _ ->
-                acc.nameOverride = input.text.toString().trim()
+        PremiumDialog.inputText(
+            this,
+            title = "Ganti nama akun",
+            description = "Nama tampil di daftar akun ${svc.name}.",
+            glyph = Fa.USER,
+            label = "Nama akun",
+            hint = "Kosong = ${acc.number} ${svc.name}",
+            initial = acc.nameOverride,
+            helperText = "Kosongkan untuk memakai nama bawaan.",
+            onSubmit = { name ->
+                acc.nameOverride = name
                 store.updateAccount(acc)
                 renderList()
+                true
             }
-            .setNegativeButton("Batal", null)
-            .show()
-        ThemeManager.tintDialog(dialog)
+        )
     }
 
     private fun confirmDeleteAccount(svc: ServiceDef, acc: Account) {
-        val dialog = ThemeManager.dialog(this)
-            .setTitle("Hapus akun?")
-            .setMessage(
-                "Akun ${acc.displayName(svc.name)} dan cookie tersimpannya akan dihapus permanen dari perangkat ini."
-            )
-            .setPositiveButton("Hapus") { _, _ ->
+        PremiumDialog.danger(
+            this,
+            title = "Hapus akun?",
+            message = "Akun ${acc.displayName(svc.name)} dan cookie tersimpannya akan " +
+                "dihapus permanen dari perangkat ini.",
+            primaryLabel = "Hapus",
+            onPrimary = {
                 if (SingleSlotCache.accountId == acc.id) SingleSlotCache.clear()
                 store.deleteAccount(acc)
                 renderList()
                 toast("Akun dihapus beserta cookie tersimpannya")
             }
-            .setNegativeButton("Batal", null)
-            .show()
-        ThemeManager.tintDialog(dialog)
+        )
     }
 
     // ================= Pengaturan =================
@@ -455,10 +451,15 @@ class MainActivity : Activity() {
             )
         )
         settingsPanel = panel
-        val dialog = ThemeManager.dialog(this)
-            .setView(panel.view)
-            .show()
-        ThemeManager.tintDialog(dialog)
+        val dialog = PremiumDialog.content(
+            this,
+            content = panel.view,
+            scrollable = false,
+            contentPaddingDp = 0,
+            surfaceColor = GlassUi.BG,
+            wide = true,
+            heightFraction = 0.92f
+        )
         settingsDialog = dialog
         dialog.setOnDismissListener {
             settingsPanel = null
@@ -498,79 +499,67 @@ class MainActivity : Activity() {
     }
 
     private fun showProxyDialog() {
-        val layout = GlassUi.column(this).apply {
-            setPadding(
-                GlassUi.dp(this@MainActivity, 20), GlassUi.dp(this@MainActivity, 12),
-                GlassUi.dp(this@MainActivity, 20), 0
-            )
-        }
-        fun field(hintText: String, value: String, type: Int = InputType.TYPE_CLASS_TEXT) =
-            EditText(this).apply {
-                layoutParams = GlassUi.matchWrap()
-                hint = hintText
-                inputType = type
-                setText(value)
-                setTextColor(GlassUi.INK)
-                setHintTextColor(GlassUi.SUB)
-            }
-        val hostInput = field("Host proxy, mis. proxy.contoh.com", store.proxyHost())
-        val portInput = field(
-            "Port proxy",
-            if (store.proxyPort() > 0) store.proxyPort().toString() else "",
-            InputType.TYPE_CLASS_NUMBER
-        )
-        val userInput = field("Username (boleh kosong)", store.proxyUsername())
-        val passInput = field(
-            "Password (boleh kosong)", store.proxyPassword(),
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        )
-        val showPass = CheckBox(this).apply {
-            text = "Tampilkan password"
-            setTextColor(GlassUi.INK)
-            setOnCheckedChangeListener { _, checked ->
-                passInput.inputType = if (checked) {
-                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                } else {
-                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                }
-                passInput.setSelection(passInput.text.length)
-            }
-        }
-        layout.addView(hostInput)
-        layout.addView(portInput)
-        layout.addView(userInput)
-        layout.addView(passInput)
-        layout.addView(showPass)
-
-        val dialog = ThemeManager.dialog(this)
-            .setTitle("Pengaturan proxy")
-            .setView(layout)
-            .setPositiveButton("Simpan") { _, _ ->
-                val host = hostInput.text.toString().trim()
-                val port = portInput.text.toString().trim().toIntOrNull() ?: 0
-                if (host.isBlank() || port !in 1..65535) {
-                    toast("Host dan port proxy (1-65535) wajib valid")
-                    refreshSettings()
-                    return@setPositiveButton
-                }
-                store.saveProxy(host, port, userInput.text.toString(), passInput.text.toString())
-                store.setProxyEnabled(true)
-                ProxySettings.apply(this)
-                refreshProxyChip()
-                refreshSettings()
-                toast("Proxy disimpan dan dinyalakan")
-            }
-            .setNeutralButton("Pakai default") { _, _ ->
+        PremiumDialog.input(
+            this,
+            title = "Pengaturan proxy",
+            description = "Proxy HTTP milikmu sendiri. Password tidak pernah ikut " +
+                "file export atau sync.",
+            glyph = Fa.SHIELD,
+            fields = listOf(
+                PremiumDialog.Field(
+                    label = "Host proxy",
+                    hint = "Mis. proxy.contoh.com",
+                    initial = store.proxyHost()
+                ),
+                PremiumDialog.Field(
+                    label = "Port proxy",
+                    hint = "Mis. 8080",
+                    initial = if (store.proxyPort() > 0) store.proxyPort().toString() else "",
+                    inputType = InputType.TYPE_CLASS_NUMBER
+                ),
+                PremiumDialog.Field(
+                    label = "Username (boleh kosong)",
+                    initial = store.proxyUsername(),
+                    trim = false
+                ),
+                PremiumDialog.Field(
+                    label = "Password (boleh kosong)",
+                    initial = store.proxyPassword(),
+                    password = true,
+                    trim = false
+                )
+            ),
+            primaryLabel = "Simpan",
+            neutralLabel = "Pakai default",
+            onNeutral = {
                 store.clearProxy()
                 store.setProxyEnabled(false)
                 ProxySettings.apply(this)
                 refreshProxyChip()
                 refreshSettings()
                 toast("Proxy dikosongkan (default OFF)")
+            },
+            onSecondary = { refreshSettings() },
+            onCancel = { refreshSettings() },
+            validate = { values ->
+                val errors = mutableMapOf<Int, String>()
+                if (values[0].isBlank()) errors[0] = "Host proxy wajib diisi."
+                val port = values[1].trim().toIntOrNull() ?: 0
+                if (port !in 1..65535) errors[1] = "Port harus angka 1-65535."
+                errors
+            },
+            onSubmit = { values ->
+                store.saveProxy(
+                    values[0], values[1].trim().toInt(), values[2], values[3]
+                )
+                store.setProxyEnabled(true)
+                ProxySettings.apply(this)
+                refreshProxyChip()
+                refreshSettings()
+                toast("Proxy disimpan dan dinyalakan")
+                true
             }
-            .setNegativeButton("Batal") { _, _ -> refreshSettings() }
-            .show()
-        ThemeManager.tintDialog(dialog)
+        )
     }
 
     // ================= Export / Import =================
@@ -580,10 +569,22 @@ class MainActivity : Activity() {
             toast("Belum ada cookie tersimpan untuk akun ini. Buka akunnya dan login dulu.")
             return
         }
-        val formats = arrayOf("JSON CloneKu", "EditThisCookie", "Netscape cookies.txt")
-        val dialog = ThemeManager.dialog(this)
-            .setTitle("Export cookie — ${acc.displayName(svc.name)}")
-            .setItems(formats) { _, which ->
+        val formats = listOf(
+            Triple("JSON CloneKu", "Format bawaan CloneKu", "json"),
+            Triple("EditThisCookie", "Untuk ekstensi EditThisCookie", "editthiscookie"),
+            Triple("Netscape cookies.txt", "Format teks cookies.txt", "netscape")
+        )
+        PremiumDialog.choice(
+            this,
+            title = "Export cookie",
+            description = "Akun ${acc.displayName(svc.name)}. File ini bisa masuk " +
+                "sebagai akunmu tanpa password — simpan baik-baik.",
+            glyph = Fa.COOKIE,
+            options = formats.mapIndexed { index, format ->
+                PremiumDialog.Option(index, format.first, format.second)
+            },
+            selected = null,
+            onPick = { which ->
                 pendingExportText = when (which) {
                     0 -> CookieIO.exportCloneKuJson(cookies)
                     1 -> CookieIO.exportEditThisCookie(cookies)
@@ -596,8 +597,7 @@ class MainActivity : Activity() {
                 }
                 createFile(pendingExportFileName, if (which == 2) "text/plain" else "application/json")
             }
-            .show()
-        ThemeManager.tintDialog(dialog)
+        )
     }
 
     private fun exportAllCookies() {
@@ -726,7 +726,10 @@ class MainActivity : Activity() {
     }
 
     private fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        PremiumToast.show(
+            this, message,
+            window = settingsDialog?.takeIf { it.isShowing }?.window
+        )
     }
 
     companion object {

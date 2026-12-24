@@ -1,6 +1,5 @@
 package id.cloneku
 
-import android.app.AlertDialog
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Canvas
@@ -690,37 +689,6 @@ object PremiumUi {
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(context, Space.LG)
         )
-    }
-
-    /**
-     * Selaraskan dialog bawaan dengan design system sesudah `show()`:
-     * permukaan kartu radius 24 dan tombol beraksen. Tombol positif destruktif
-     * memakai tinta penuh (bukan indigo) sampai GlassUi punya token bahaya;
-     * jangan samakan warna "Hapus" dengan "Simpan" seperti v1.2.0.
-     */
-    fun styleDialog(dialog: AlertDialog, destructivePositive: Boolean = false) {
-        val context = dialog.context
-        dialog.window?.setBackgroundDrawable(cardSurface(context, Radius.DIALOG))
-        dialog.window?.setElevation(dp(context, Elevation.DIALOG).toFloat())
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
-            isAllCaps = false
-            textSize = Type.BODY
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(if (destructivePositive) GlassUi.INK else GlassUi.ACCENT)
-            ensureTouchTarget(this)
-        }
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.apply {
-            isAllCaps = false
-            textSize = Type.BODY
-            setTextColor(GlassUi.SUB)
-            ensureTouchTarget(this)
-        }
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.apply {
-            isAllCaps = false
-            textSize = Type.BODY
-            setTextColor(GlassUi.SUB)
-            ensureTouchTarget(this)
-        }
     }
 
     /** Latar jendela transparan agar sudut dialog tidak menyisakan kotak. */

@@ -9,7 +9,6 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
-import android.widget.PopupMenu
 import android.widget.TextView
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -17,15 +16,14 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Kartu akun premium CloneKu v1.3.0 (lane 4 swarm).
+ * Kartu akun CloneKu yang diperkaya visualnya: avatar gradasi halus
+ * sewarna layanan, badge sesi berhalo, bintang favorit berlingkaran
+ * amber, dan tombol utama sewarna layanan.
  *
- * Gaya mengikuti Modern Minimal Soft yang sudah ada: permukaan, border, teks,
- * aksen, dan bintang diambil dari [GlassUi] saat runtime; ikon dari [Fa].
- * Warna lokal di file ini hanya dua hal yang memang tidak ada tokennya di
- * GlassUi: palet soft avatar (flat, terbatas, tanpa gradasi) dan tint
- * semantik badge sesi. Keduanya punya varian terang/gelap yang dipilih dari
- * luminansi token runtime GlassUi.BG saat kartu dibangun, jadi kartu ikut
- * tema Terang/Gelap v1.3.0 tanpa perlu tahu ThemeManager.
+ * Gaya mengikuti Modern Minimal Soft: permukaan, border, teks, dan aksen
+ * diambil dari [GlassUi] saat runtime; warna khas layanan dari
+ * [VisualDecor.servicePalette] (ikut tema Terang/Gelap/Sistem); ikon dari
+ * [Fa]. Tint semantik badge sesi punya varian terang/gelap.
  *
  * Komponen ini murni tampilan: tidak membaca Store dan tidak mengubah
  * [Account]. Pemanggil memasok status sesi (mis. `store.hasSession(acc)`),
@@ -36,38 +34,8 @@ import java.util.Locale
  */
 object AccountUi {
 
-    // Palet avatar: pasangan (latar soft, tinta gelap sekeluarga).
-    // Flat dan terbatas (8) supaya daftar panjang tetap tenang; bukan
-    // gradasi generik dan tidak memakai warna brand layanan.
-    private val AVATAR_PALETTE: List<Pair<Int, Int>> = listOf(
-        Color.parseColor("#EEF2FF") to Color.parseColor("#4338CA"), // indigo
-        Color.parseColor("#E6F4F1") to Color.parseColor("#0F766E"), // teal
-        Color.parseColor("#FEF3C7") to Color.parseColor("#92400E"), // amber
-        Color.parseColor("#FDECEF") to Color.parseColor("#9F1239"), // rose
-        Color.parseColor("#E0F2FE") to Color.parseColor("#075985"), // sky
-        Color.parseColor("#E7F6EC") to Color.parseColor("#166534"), // hijau
-        Color.parseColor("#FFF1E6") to Color.parseColor("#9A3412"), // peach
-        Color.parseColor("#EEF1F6") to Color.parseColor("#475569")  // slate
-    )
-
-    // Varian gelap palet avatar: latar tint dalam, tinta pastel sekeluarga.
-    private val AVATAR_PALETTE_DARK: List<Pair<Int, Int>> = listOf(
-        Color.parseColor("#262B4A") to Color.parseColor("#A5B4FC"), // indigo
-        Color.parseColor("#123B38") to Color.parseColor("#99F6E4"), // teal
-        Color.parseColor("#3D2E12") to Color.parseColor("#FCD34D"), // amber
-        Color.parseColor("#3F1D2B") to Color.parseColor("#FDA4AF"), // rose
-        Color.parseColor("#14304A") to Color.parseColor("#7DD3FC"), // sky
-        Color.parseColor("#173B26") to Color.parseColor("#86EFAC"), // hijau
-        Color.parseColor("#3D2718") to Color.parseColor("#FDBA74"), // peach
-        Color.parseColor("#2A3142") to Color.parseColor("#CBD5E1")  // slate
-    )
-
     /** True bila token runtime GlassUi sedang palet gelap. */
-    private fun isDarkTheme(): Boolean {
-        val bg = GlassUi.BG
-        val luminance = 0.299 * Color.red(bg) + 0.587 * Color.green(bg) + 0.114 * Color.blue(bg)
-        return luminance < 128.0
-    }
+    private fun isDarkTheme(): Boolean = VisualDecor.isDark()
 
     /** Kumpulan callback aksi akun; semua aksi ini nyata ada di MainActivity. */
     private class Actions(
@@ -82,10 +50,12 @@ object AccountUi {
     /**
      * Kartu akun varian daftar (lebar penuh).
      *
-     * Susunan: avatar inisial/nomor + nama + nama layanan + bintang favorit,
-     * lalu badge status sesi + label terakhir dibuka, lalu tombol utama
-     * "Buka" dan menu overflow (Ganti Nama, Favorit, Export Cookie Akun Ini,
-     * Import Cookie ke Akun Ini, Hapus Akun — label sama seperti menu lama).
+     * Susunan: avatar gradasi sewarna layanan + nama + layanan (bertitik
+     * warna layanan) + bintang favorit, lalu badge status sesi berhalo +
+     * label terakhir dibuka, lalu tombol utama "Buka" sewarna layanan dan
+     * menu overflow (Ganti Nama, Favorit, Export Cookie Akun Ini, Import
+     * Cookie ke Akun Ini, Hapus Akun — label sama seperti menu lama).
+     * Kartu favorit berborder amber lembut agar terbaca sekilas.
      *
      * Di lebar 320dp (kartu ±288dp sesudah padding halaman 16dp) kolom nama
      * tetap ±148dp: nama/layanan/meta dipotong ellipsis satu baris, semua
@@ -94,7 +64,7 @@ object AccountUi {
      * @param hasSession true bila cookie sesi tersimpan (badge "Aktif"),
      *   false bila belum pernah masuk (badge "Belum masuk").
      * @param lastOpenedAt epoch millis terakhir dibuka; null/<=0 menyembunyikan
-     *   labelnya. Belum ada field-nya di [Account], jadi opsional.
+     *   labelnya.
      * @param now epoch millis "sekarang" untuk label relatif; bisa diisi
      *   pemanggil agar satu render daftar memakai acuan waktu yang sama.
      */
@@ -114,11 +84,21 @@ object AccountUi {
     ): View {
         val actions = Actions(onOpen, onToggleFavorite, onRename, onDelete, onExport, onImport)
         val displayName = account.displayName(service.name)
+        val palette = VisualDecor.servicePalette(service.id)
 
         val root = GlassUi.column(context).apply {
             layoutParams = GlassUi.matchWrap()
             elevation = GlassUi.dp(context, 2).toFloat()
-            background = GlassUi.card(context, 20)
+            background = VisualDecor.gradientDrawable(
+                context, GlassUi.CARD,
+                VisualDecor.blend(GlassUi.CARD, palette.tileBg, 0.34f),
+                20,
+                strokeColor = if (account.favorite) {
+                    VisualDecor.withAlpha(GlassUi.STAR, 150)
+                } else {
+                    GlassUi.BORDER
+                }
+            )
             setPadding(
                 GlassUi.dp(context, 16), GlassUi.dp(context, 14),
                 GlassUi.dp(context, 16), GlassUi.dp(context, 14)
@@ -134,11 +114,9 @@ object AccountUi {
             setPadding(GlassUi.dp(context, 12), 0, GlassUi.dp(context, 4), 0)
         }
         nameColumn.addView(singleLineText(context, displayName, 16f, bold = true, color = GlassUi.INK))
-        nameColumn.addView(
-            singleLineText(context, service.name, 13f, bold = false, color = GlassUi.SUB).apply {
-                GlassUi.margins(this, 0, GlassUi.dp(context, 3), 0, 0)
-            }
-        )
+        nameColumn.addView(serviceLine(context, service, palette).apply {
+            GlassUi.margins(this, 0, GlassUi.dp(context, 4), 0, 0)
+        })
         identityRow.addView(nameColumn)
         identityRow.addView(starButton(context, displayName, account.favorite, actions.onToggleFavorite))
         root.addView(identityRow)
@@ -151,7 +129,7 @@ object AccountUi {
         metaRow.addView(sessionBadge(context, hasSession))
         openedMetaLabel(lastOpenedAt, now)?.let { label ->
             metaRow.addView(
-                singleLineText(context, label, 12f, bold = false, color = GlassUi.SUB).apply {
+                singleLineText(context, label, 12f, bold = false, color = VisualDecor.mutedInk()).apply {
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     GlassUi.margins(this, GlassUi.dp(context, 10), 0, 0, 0)
                 }
@@ -159,19 +137,14 @@ object AccountUi {
         }
         root.addView(metaRow)
 
-        // Baris aksi: Buka (utama, melebar) + overflow 48dp.
+        // Baris aksi: Buka (utama sewarna layanan, melebar) + overflow 48dp.
         val actionRow = GlassUi.row(context).apply {
             layoutParams = GlassUi.matchWrap()
             GlassUi.margins(this, 0, GlassUi.dp(context, 12), 0, 0)
         }
         actionRow.addView(
-            GlassUi.iconButton(
-                context, Fa.OPEN_EXTERNAL, "Buka", dark = true,
-                iconSizeSp = 14f, labelSizeSp = 15f
-            ).apply {
+            openButton(context, displayName, palette, withIcon = true).apply {
                 layoutParams = LinearLayout.LayoutParams(0, GlassUi.dp(context, 48), 1f)
-                minimumHeight = GlassUi.dp(context, 48)
-                contentDescription = "Buka akun $displayName"
                 setOnClickListener { actions.onOpen() }
             }
         )
@@ -185,6 +158,70 @@ object AccountUi {
         )
         root.addView(actionRow)
         return root
+    }
+
+    /** Baris nama layanan bertitik warna khas layanan di kirinya. */
+    private fun serviceLine(
+        context: Context,
+        service: ServiceDef,
+        palette: VisualDecor.ServicePalette
+    ): LinearLayout = GlassUi.row(context).apply {
+        layoutParams = GlassUi.matchWrap()
+        addView(View(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(palette.accent)
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                GlassUi.dp(context, 7), GlassUi.dp(context, 7)
+            )
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        })
+        addView(
+            singleLineText(context, service.name, 13f, bold = false, color = VisualDecor.mutedInk())
+                .apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+                    )
+                    GlassUi.margins(this, GlassUi.dp(context, 7), 0, 0, 0)
+                }
+        )
+    }
+
+    /**
+     * Tombol utama "Buka" gradasi warna solid layanan, teks putih,
+     * target 48dp, umpan balik tekan hemat.
+     */
+    private fun openButton(
+        context: Context,
+        displayName: String,
+        palette: VisualDecor.ServicePalette,
+        withIcon: Boolean
+    ): LinearLayout = GlassUi.iconButton(
+        context,
+        Fa.OPEN_EXTERNAL,
+        "Buka",
+        dark = true,
+        iconSizeSp = 14f,
+        labelSizeSp = 15f
+    ).apply {
+        minimumHeight = GlassUi.dp(context, 48)
+        background = VisualDecor.ripple(
+            context, 999,
+            VisualDecor.gradientDrawable(
+                context, palette.solidLight, palette.solid, 999
+            ),
+            rippleColor = Color.argb(64, 255, 255, 255)
+        )
+        if (!withIcon) {
+            // Sel grid sempit: label saja agar tidak sesak.
+            (getChildAt(0) as? View)?.visibility = View.GONE
+            (getChildAt(1) as? TextView)?.let { label ->
+                (label.layoutParams as? LinearLayout.LayoutParams)?.setMargins(0, 0, 0, 0)
+            }
+        }
+        contentDescription = "Buka akun $displayName"
+        VisualDecor.pressScale(this, 0.98f)
     }
 
     /**
@@ -218,6 +255,7 @@ object AccountUi {
     ): View {
         val actions = Actions(onOpen, onToggleFavorite, onRename, onDelete, onExport, onImport)
         val displayName = account.displayName(service.name)
+        val palette = VisualDecor.servicePalette(service.id)
 
         val root = GlassUi.column(context).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -225,7 +263,16 @@ object AccountUi {
                 LinearLayout.LayoutParams.MATCH_PARENT
             )
             elevation = GlassUi.dp(context, 2).toFloat()
-            background = GlassUi.card(context, 20)
+            background = VisualDecor.gradientDrawable(
+                context, GlassUi.CARD,
+                VisualDecor.blend(GlassUi.CARD, palette.tileBg, 0.34f),
+                20,
+                strokeColor = if (account.favorite) {
+                    VisualDecor.withAlpha(GlassUi.STAR, 150)
+                } else {
+                    GlassUi.BORDER
+                }
+            )
             setPadding(
                 GlassUi.dp(context, 12), GlassUi.dp(context, 12),
                 GlassUi.dp(context, 12), GlassUi.dp(context, 12)
@@ -250,11 +297,9 @@ object AccountUi {
                 GlassUi.margins(this, 0, GlassUi.dp(context, 10), 0, 0)
             }
         )
-        root.addView(
-            singleLineText(context, service.name, 13f, bold = false, color = GlassUi.SUB).apply {
-                GlassUi.margins(this, 0, GlassUi.dp(context, 3), 0, 0)
-            }
-        )
+        root.addView(serviceLine(context, service, palette).apply {
+            GlassUi.margins(this, 0, GlassUi.dp(context, 4), 0, 0)
+        })
         root.addView(
             sessionBadge(context, hasSession).apply {
                 GlassUi.margins(this, 0, GlassUi.dp(context, 10), 0, 0)
@@ -264,7 +309,7 @@ object AccountUi {
             singleLineText(
                 context,
                 openedMetaLabel(lastOpenedAt, now) ?: "Belum pernah dibuka",
-                12f, bold = false, color = GlassUi.SUB
+                12f, bold = false, color = VisualDecor.mutedInk()
             ).apply {
                 GlassUi.margins(this, 0, GlassUi.dp(context, 6), 0, 0)
             }
@@ -283,14 +328,9 @@ object AccountUi {
             GlassUi.margins(this, 0, GlassUi.dp(context, 12), 0, 0)
         }
         actionRow.addView(
-            GlassUi.darkButton(context, "Buka").apply {
+            openButton(context, displayName, palette, withIcon = false).apply {
                 layoutParams = LinearLayout.LayoutParams(0, GlassUi.dp(context, 48), 1f)
-                minimumHeight = GlassUi.dp(context, 48)
-                minimumWidth = 0
-                textSize = 15f
-                setTypeface(typeface, Typeface.BOLD)
                 setPadding(GlassUi.dp(context, 10), 0, GlassUi.dp(context, 10), 0)
-                contentDescription = "Buka akun $displayName"
                 setOnClickListener { actions.onOpen() }
             }
         )
@@ -324,21 +364,14 @@ object AccountUi {
     }
 
     /**
-     * Pasangan warna avatar (latar, tinta), deterministik dari id layanan +
-     * nama tampil: akun yang sama selalu berwarna sama di semua render dan
-     * keluarga warnanya sama di tema terang/gelap (hanya tint-nya menyesuaikan),
-     * akun senama di layanan berbeda cenderung berbeda. Hash FNV-1a dipakai
-     * eksplisit agar tidak bergantung pada implementasi hashCode runtime.
+     * Pasangan warna avatar (latar, tinta) sewarna layanan: semua akun
+     * satu layanan berbagi keluarga warna yang sama (nomor/inisial yang
+     * membedakan), dan tint-nya menyesuaikan tema terang/gelap. Parameter
+     * [account] dipertahankan agar signature lama tidak berubah.
      */
     fun avatarColors(service: ServiceDef, account: Account): Pair<Int, Int> {
-        val seed = service.id + "|" + account.displayName(service.name).lowercase(Locale.US)
-        var hash = -2128831035 // offset basis FNV-1a 32-bit (0x811C9DC5)
-        for (ch in seed) {
-            hash = hash xor ch.code
-            hash *= 16777619 // prima FNV 32-bit; overflow Int memang disengaja
-        }
-        val palette = if (isDarkTheme()) AVATAR_PALETTE_DARK else AVATAR_PALETTE
-        return palette[(hash and Int.MAX_VALUE) % palette.size]
+        val palette = VisualDecor.servicePalette(service.id)
+        return palette.tileBg to palette.tileInk
     }
 
     /**
@@ -403,12 +436,14 @@ object AccountUi {
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
             includeFontPadding = false
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = GlassUi.dp(context, radiusDp).toFloat()
-                setColor(bg)
-                setStroke(GlassUi.dp(context, 1), GlassUi.BORDER)
-            }
+            // Gradasi halus sewarna layanan + cincin aksen tipis.
+            val palette = VisualDecor.servicePalette(service.id)
+            background = VisualDecor.gradientDrawable(
+                context, bg, palette.tileBgDeep, radiusDp,
+                strokeColor = VisualDecor.withAlpha(
+                    palette.accent, if (isDarkTheme()) 110 else 72
+                )
+            )
             layoutParams = LinearLayout.LayoutParams(
                 GlassUi.dp(context, sizeDp), GlassUi.dp(context, sizeDp)
             )
@@ -435,7 +470,29 @@ object AccountUi {
                 GlassUi.dp(context, 48), GlassUi.dp(context, 48)
             )
             setPadding(0, 0, 0, 0)
-            background = borderlessRipple(context)
+            // Favorit: bintang amber dalam lingkaran lembut; bukan favorit:
+            // polos dengan ripple tanpa batas.
+            background = if (favorite) {
+                VisualDecor.ripple(
+                    context, 999,
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(
+                            Color.parseColor(
+                                if (isDarkTheme()) "#3D2E12" else "#FEF3C7"
+                            )
+                        )
+                        setStroke(
+                            GlassUi.dp(context, 1),
+                            VisualDecor.withAlpha(GlassUi.STAR, 110)
+                        )
+                    },
+                    rippleColor = VisualDecor.withAlpha(GlassUi.STAR, 56)
+                )
+            } else {
+                borderlessRipple(context)
+            }
+            VisualDecor.pressScale(this, 0.92f)
             isClickable = true
             isFocusable = true
             contentDescription = if (favorite) {
@@ -455,7 +512,15 @@ object AccountUi {
             minimumWidth = GlassUi.dp(context, 48)
             minimumHeight = GlassUi.dp(context, 48)
             setPadding(0, 0, 0, 0)
+            background = VisualDecor.ripple(
+                context, 16,
+                VisualDecor.gradientDrawable(
+                    context, GlassUi.CARD, GlassUi.TILE_BG, 16,
+                    strokeColor = GlassUi.BORDER
+                )
+            )
             contentDescription = "Menu akun $displayName"
+            VisualDecor.pressScale(this, 0.94f)
         }
 
     private fun sessionBadge(context: Context, hasSession: Boolean): LinearLayout {
@@ -493,6 +558,10 @@ object AccountUi {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = GlassUi.dp(context, 999).toFloat()
                 setColor(bg)
+                setStroke(
+                    GlassUi.dp(context, 1),
+                    VisualDecor.withAlpha(dotColor, if (hasSession) 110 else 70)
+                )
             }
             setPadding(
                 GlassUi.dp(context, 9), GlassUi.dp(context, 4),
@@ -500,15 +569,35 @@ object AccountUi {
             )
             // Satu simpul aksesibilitas: "Status sesi: Aktif/Belum masuk".
             contentDescription = "Status sesi: $label"
-            addView(View(context).apply {
+            // Titik status berhalo: cincin lembut + inti jenuh (statis,
+            // tanpa animasi berdenyut yang boros baterai).
+            addView(android.widget.FrameLayout(context).apply {
                 layoutParams = LinearLayout.LayoutParams(
-                    GlassUi.dp(context, 7), GlassUi.dp(context, 7)
+                    GlassUi.dp(context, 13), GlassUi.dp(context, 13)
                 )
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(dotColor)
-                }
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                addView(View(context).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(VisualDecor.withAlpha(dotColor, 64))
+                    }
+                    layoutParams = android.widget.FrameLayout.LayoutParams(
+                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                })
+                addView(View(context).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(dotColor)
+                    }
+                    layoutParams = android.widget.FrameLayout.LayoutParams(
+                        GlassUi.dp(context, 7), GlassUi.dp(context, 7),
+                        Gravity.CENTER
+                    )
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                })
             })
             addView(
                 GlassUi.text(context, label, 12f, bold = true, color = ink).apply {
@@ -534,25 +623,48 @@ object AccountUi {
         includeFontPadding = false
     }
 
-    /** Menu overflow; label persis menu akun lama di MainActivity. */
+    /** Menu overflow akun sebagai lembar bawah premium. */
     private fun showAccountMenu(anchor: View, favorite: Boolean, actions: Actions) {
-        val menu = PopupMenu(anchor.context, anchor)
-        menu.menu.add("Ganti Nama")
-        menu.menu.add(if (favorite) "Hapus dari Favorit" else "Jadikan Favorit")
-        menu.menu.add("Export Cookie Akun Ini")
-        menu.menu.add("Import Cookie ke Akun Ini")
-        menu.menu.add("Hapus Akun")
-        menu.setOnMenuItemClickListener { item ->
-            when (item.title.toString()) {
-                "Ganti Nama" -> actions.onRename()
-                "Jadikan Favorit", "Hapus dari Favorit" -> actions.onToggleFavorite()
-                "Export Cookie Akun Ini" -> actions.onExport()
-                "Import Cookie ke Akun Ini" -> actions.onImport()
-                "Hapus Akun" -> actions.onDelete()
-            }
-            true
-        }
-        menu.show()
+        PremiumDialog.bottomSheet(
+            anchor.context,
+            title = "Akun",
+            subtitle = "Kelola akun ini",
+            actions = listOf(
+                PremiumDialog.SheetAction(
+                    label = "Ganti Nama",
+                    description = "Ubah nama tampil akun",
+                    glyph = Fa.USER,
+                    onClick = { actions.onRename() }
+                ),
+                PremiumDialog.SheetAction(
+                    label = if (favorite) "Hapus dari Favorit" else "Jadikan Favorit",
+                    description = if (favorite) "Tidak lagi ditandai bintang"
+                    else "Ditandai bintang di daftar akun",
+                    glyph = Fa.STAR,
+                    onClick = { actions.onToggleFavorite() }
+                ),
+                PremiumDialog.SheetAction(
+                    label = "Export Cookie Akun Ini",
+                    description = "Simpan cookie sesi ke file",
+                    glyph = Fa.COOKIE,
+                    onClick = { actions.onExport() }
+                ),
+                PremiumDialog.SheetAction(
+                    label = "Import Cookie ke Akun Ini",
+                    description = "Gabung cookie dari file",
+                    glyph = Fa.CIRCLE_PLUS,
+                    onClick = { actions.onImport() }
+                ),
+                PremiumDialog.SheetAction(
+                    label = "Hapus Akun",
+                    description = "Akun dan cookie tersimpan dihapus",
+                    glyph = Fa.XMARK,
+                    destructive = true,
+                    dividerBefore = true,
+                    onClick = { actions.onDelete() }
+                )
+            )
+        )
     }
 
     /** Ripple tanpa batas untuk target ikon polos (bintang). */

@@ -12,7 +12,6 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.animation.PathInterpolator
@@ -28,7 +27,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 
 /**
- * Navigasi bawah floating pill + search bar premium CloneKu (v1.3.0).
+ * Navigasi bawah floating pill + search bar CloneKu, diperkaya visualnya:
+ * permukaan gradasi halus, indikator tab aktif gradasi aksen, badge solid,
+ * dan ikon pencarian dalam tile yang menyala saat fokus.
  *
  * Gaya mengikuti Modern Minimal Soft yang sudah ada ([GlassUi]): kartu putih,
  * border tipis, satu aksen indigo [GlassUi.ACCENT] (#4F46E5). File ini hanya
@@ -43,9 +44,12 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
  */
 object NavUi {
 
-    /** Warna teks/ikon tab non-aktif & hint: lebih gelap dari [GlassUi.SUB]
-     *  agar label kecil 11sp tetap kontras >= 4.5:1 di atas putih. */
-    private val INACTIVE_INK: Int = Color.parseColor("#5B6274")
+    /**
+     * Warna teks/ikon tab non-aktif & hint, dibaca runtime agar ikut tema
+     * Terang/Gelap (konstanta terang lama jeblok kontrasnya di tema gelap)
+     * dan tetap >= 4.5:1 untuk label kecil.
+     */
+    private fun inactiveInk(): Int = VisualDecor.mutedInk()
 
     /** Tinggi visual navbar (padding 6 + tab 56 + padding 6), belum margin/inset. */
     const val NAV_HEIGHT_DP: Int = 68
@@ -130,11 +134,12 @@ object NavUi {
                 val active = cat == selected
                 val tab = tabViews.getValue(cat)
                 tab.background = if (active) {
-                    GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = GlassUi.dp(ctx, 999).toFloat()
-                        setColor(GlassUi.ACCENT)
-                    }
+                    VisualDecor.gradientDrawable(
+                        ctx,
+                        VisualDecor.blend(GlassUi.ACCENT, Color.WHITE, 0.16f),
+                        GlassUi.ACCENT,
+                        999
+                    )
                 } else {
                     null
                 }
@@ -144,7 +149,7 @@ object NavUi {
                     else Color.argb(36, 79, 70, 229)
                 )
                 tab.isSelected = active
-                val fg = if (active) GlassUi.ACCENT_INK else INACTIVE_INK
+                val fg = if (active) GlassUi.ACCENT_INK else inactiveInk()
                 iconViews.getValue(cat).setTextColor(fg)
                 labelViews.getValue(cat).apply {
                     setTextColor(fg)
@@ -165,11 +170,13 @@ object NavUi {
                             if (active) {
                                 setColor(Color.WHITE)
                             } else {
-                                setColor(GlassUi.TILE_BG)
-                                setStroke(GlassUi.dp(ctx, 1), GlassUi.BORDER)
+                                // Solid aksen: hitungan terbaca sekilas
+                                // walau tab tidak aktif.
+                                setColor(GlassUi.ACCENT)
+                                setStroke(GlassUi.dp(ctx, 1), GlassUi.CARD)
                             }
                         }
-                        setTextColor(GlassUi.ACCENT)
+                        setTextColor(if (active) GlassUi.ACCENT else GlassUi.ACCENT_INK)
                     } else {
                         visibility = View.GONE
                     }
@@ -205,12 +212,11 @@ object NavUi {
         val bar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = GlassUi.dp(context, 999).toFloat()
-                setColor(GlassUi.CARD)
-                setStroke(GlassUi.dp(context, 1), GlassUi.BORDER)
-            }
+            background = VisualDecor.gradientDrawable(
+                context, GlassUi.CARD,
+                VisualDecor.blend(GlassUi.CARD, GlassUi.TILE_BG, 0.45f),
+                999, strokeColor = GlassUi.BORDER
+            )
             elevation = GlassUi.dp(context, 6).toFloat()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 outlineAmbientShadowColor = Color.argb(38, 79, 70, 229)
@@ -242,7 +248,7 @@ object NavUi {
         lateinit var handle: NavBarHandle
 
         for ((index, spec) in TABS.withIndex()) {
-            val icon = faIcon(context, spec.glyph, 18f, INACTIVE_INK).apply {
+            val icon = faIcon(context, spec.glyph, 18f, inactiveInk()).apply {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             val badge = TextView(context).apply {
@@ -287,6 +293,7 @@ object NavUi {
                 text = spec.label
                 textSize = 11f
                 maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER
                 includeFontPadding = false
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -436,10 +443,11 @@ object NavUi {
     }
 
     /**
-     * Search bar pill premium: ikon FA, hint Indonesia, border indigo saat
-     * fokus, tombol X (target sentuh 48dp) yang hanya muncul saat ada teks.
-     * Tinggi minimum 52dp; aman berdampingan tombol Menu di lebar 320dp
-     * (hint satu baris, terpotong elipsis bila perlu).
+     * Search bar pill: ikon FA dalam tile lingkaran lembut yang menyala
+     * aksen saat fokus, hint Indonesia, cincin fokus border aksen 2dp +
+     * elevasi naik, tombol X (target sentuh 48dp) yang hanya muncul saat
+     * ada teks. Tinggi minimum 52dp; aman berdampingan tombol Menu di
+     * lebar 320dp (hint satu baris, terpotong elipsis bila perlu).
      *
      * [onQueryChanged] dipanggil pada SETIAP perubahan teks dengan teks
      * mentah — pemanggil wajib mempertahankan debounce-nya sendiri
@@ -451,12 +459,27 @@ object NavUi {
         initialQuery: String = "",
         onQueryChanged: (String) -> Unit
     ): SearchBarHandle {
-        val icon = faIcon(context, Fa.SEARCH, 15f, INACTIVE_INK).apply {
+        val icon = faIcon(context, Fa.SEARCH, 15f, GlassUi.TILE_INK).apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        // Tile lingkaran di belakang ikon pencarian; menyala saat fokus.
+        val iconTile = FrameLayout(context).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                GlassUi.dp(context, 36), GlassUi.dp(context, 36)
+            )
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            addView(
+                icon,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER
+                )
+            )
         }
         val edit = EditText(context).apply {
             this.hint = hint
-            setHintTextColor(INACTIVE_INK)
+            setHintTextColor(inactiveInk())
             setTextColor(GlassUi.INK)
             textSize = 15f
             background = null
@@ -472,7 +495,7 @@ object NavUi {
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
             )
         }
-        val clearIcon = faIcon(context, Fa.XMARK, 12f, INACTIVE_INK).apply {
+        val clearIcon = faIcon(context, Fa.XMARK, 12f, inactiveInk()).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(GlassUi.TILE_BG)
@@ -504,26 +527,39 @@ object NavUi {
             minimumHeight = GlassUi.dp(context, 52)
             elevation = GlassUi.dp(context, 2).toFloat()
             setPadding(
-                GlassUi.dp(context, 16), GlassUi.dp(context, 2),
+                GlassUi.dp(context, 8), GlassUi.dp(context, 2),
                 GlassUi.dp(context, 4), GlassUi.dp(context, 2)
             )
-            addView(icon)
+            addView(iconTile)
             addView(edit)
             addView(clearButton)
         }
 
         fun paint(focused: Boolean) {
-            bar.background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = GlassUi.dp(context, 999).toFloat()
-                setColor(GlassUi.CARD)
-                if (focused) {
-                    setStroke(GlassUi.dp(context, 2), GlassUi.ACCENT)
-                } else {
-                    setStroke(GlassUi.dp(context, 1), GlassUi.BORDER)
+            bar.background = VisualDecor.gradientDrawable(
+                context, GlassUi.CARD,
+                VisualDecor.blend(GlassUi.CARD, GlassUi.TILE_BG, 0.35f),
+                999,
+                strokeColor = if (focused) GlassUi.ACCENT else GlassUi.BORDER
+            ).apply {
+                // Cincin fokus lebih tebal dari border biasa.
+                if (focused) setStroke(GlassUi.dp(context, 2), GlassUi.ACCENT)
+            }
+            bar.elevation = GlassUi.dp(context, if (focused) 4 else 2).toFloat()
+            iconTile.background = if (focused) {
+                VisualDecor.gradientDrawable(
+                    context,
+                    VisualDecor.blend(GlassUi.ACCENT, Color.WHITE, 0.16f),
+                    GlassUi.ACCENT,
+                    999
+                )
+            } else {
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(GlassUi.TILE_BG)
                 }
             }
-            icon.setTextColor(if (focused) GlassUi.ACCENT else INACTIVE_INK)
+            icon.setTextColor(if (focused) GlassUi.ACCENT_INK else GlassUi.TILE_INK)
         }
         paint(focused = false)
         edit.setOnFocusChangeListener { _, hasFocus -> paint(hasFocus) }
@@ -637,22 +673,9 @@ object NavUi {
 
     /**
      * Umpan balik tekan halus: skala 0.97 saat disentuh, kembali saat lepas.
-     * Listener mengembalikan false agar klik & aksesibilitas tetap jalan;
-     * dilewati bila animasi sistem dimatikan.
+     * Delegasi ke [VisualDecor.pressScale] (menghormati animasi sistem mati).
      */
     private fun pressFeedback(view: View) {
-        view.setOnTouchListener { v, event ->
-            if (!isReducedMotion(v.context)) {
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> v.animate()
-                        .scaleX(0.97f).scaleY(0.97f)
-                        .setDuration(PRESS_MS).setInterpolator(EASE_OUT).start()
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.animate()
-                        .scaleX(1f).scaleY(1f)
-                        .setDuration(PRESS_MS).setInterpolator(EASE_OUT).start()
-                }
-            }
-            false
-        }
+        VisualDecor.pressScale(view, 0.97f)
     }
 }

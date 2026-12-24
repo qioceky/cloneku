@@ -29,8 +29,9 @@ layanan yang sama. Penjelasan dan akibatnya ada di
 
 Tema terang, gelap, atau mengikuti sistem. Navigasi utama berupa pill
 melayang di bawah dengan tab AI, Media Sosial, dan Akun. Kartu akun dan
-halaman pengaturan ditata ulang di 1.3.0 supaya daftar yang panjang tetap
-enak dipindai.
+halaman pengaturan ditata ulang supaya daftar yang panjang tetap enak
+dipindai. Dialog dan pemberitahuan hasil aksi mengikuti tema yang aktif,
+dengan ikon konteks dan pesan validasi di dekat kolom isian.
 
 ## Export, import, dan sync
 

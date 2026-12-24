@@ -2,6 +2,36 @@
 
 Semua perubahan penting CloneKu dicatat di sini, versi terbaru di atas.
 
+## [1.4.0] - 2026-12-24
+
+Dialog, pemberitahuan, dan tampilan dirapikan agar konsisten di tema
+terang dan gelap.
+
+### Diubah
+
+- Semua dialog (ganti nama, hapus akun dan layanan, pilihan sortir dan
+  filter, layanan kustom, proxy, format export, pengaturan, menu akun, dan
+  menu halaman WebView) memakai tampilan sendiri: ikon konteks, tombol
+  utama terisi, dan aksi hapus berwarna bahaya yang jelas.
+- Form dialog berlabel dengan pesan validasi di dekat kolomnya; isian tidak
+  hilang saat data belum valid, termasuk host dan port proxy.
+- Pemberitahuan hasil aksi memakai pill melayang berikon status yang
+  mengikuti tema, diantrekan agar tidak bertumpuk, dan pesan yang sama
+  beruntun tidak diulang.
+- Beranda, kartu layanan dan akun, navbar, pencarian, pengaturan, serta
+  layar WebView diperkaya visualnya: tile ikon berwarna khas layanan,
+  dekorasi latar halus, header berkarakter, dan state kosong, memuat, dan
+  galat yang berilustrasi.
+- Kontras teks sekunder dan tab nonaktif di tema gelap diperbaiki.
+
+### Catatan
+
+- Fitur inti tidak berubah: tukar cookie satu WebView, export/import
+  cookie, file sync, proxy HTTP milik pengguna dengan bawaan mati, dan
+  unduhan ke `Downloads/CloneKu/` tetap sama seperti versi sebelumnya.
+- Data akun, cookie tersimpan, layanan kustom, dan pilihan tema dari versi
+  sebelumnya tetap dipakai. APK bisa dipasang menimpa versi lama.
+
 ## [1.3.0] - 2026-12-24
 
 Tampilan dirapikan dari tema Modern Minimal Soft versi sebelumnya.

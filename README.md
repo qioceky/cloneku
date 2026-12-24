@@ -1,6 +1,6 @@
 # CloneKu
 
-![Versi](https://img.shields.io/badge/versi-1.3.0-4F46E5)
+![Versi](https://img.shields.io/badge/versi-1.4.0-4F46E5)
 ![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84)
 ![Package](https://img.shields.io/badge/package-id.cloneku-64748B)
 
@@ -28,6 +28,9 @@ Gambar di atas pratinjau tampilan, bukan tangkapan layar dari HP.
 - Tema terang, gelap, atau mengikuti sistem. Navigasinya pill melayang di
   bawah, kartu akunnya lega, dan pengaturannya ditata ulang biar tidak
   berdesakan.
+- Dialog dan pemberitahuan hasil aksi mengikuti tema aplikasi, dengan ikon
+  konteks, label form, dan pesan validasi yang jelas. Aksi hapus dibedakan
+  tegas dari aksi simpan, dan pemberitahuan beruntun diantrekan rapi.
 - Layanan kustom bisa diedit sesudah dibuat, bukan cuma dihapus lalu dibuat
   ulang.
 - Export dan import cookie per akun maupun semua akun sekaligus. Formatnya
@@ -83,11 +86,11 @@ Penjelasan lengkapnya ada di [docs/keamanan.md](docs/keamanan.md).
 ## Status
 
 CloneKu aplikasi pribadi yang saya pakai sendiri dan saya buka untuk umum.
-Versi 1.3.0 merapikan tampilan dari tema Modern Minimal Soft di versi
-sebelumnya: tema terang/gelap/sistem, sortir dan filter akun, catatan
-terakhir dibuka, edit layanan kustom, pengaturan yang ditata ulang, navbar
-pill melayang, dan kartu akun baru. Fitur intinya sama seperti versi
-sebelumnya.
+Versi 1.4.0 mengganti dialog dan pemberitahuan bawaan dengan tampilan
+sendiri yang mengikuti tema terang/gelap, lalu memperkaya visual beranda,
+kartu akun, pengaturan, dan layar WebView agar tidak terasa polos. Fitur
+intinya sama seperti versi sebelumnya, dan data dari versi lama tetap
+dipakai.
 
 Riwayat tiap versi ada di [CHANGELOG.md](CHANGELOG.md).
 

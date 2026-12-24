@@ -12,7 +12,6 @@ import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
 import android.webkit.WebView
-import android.widget.Toast
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
@@ -198,7 +197,9 @@ class DownloadHelper(private val context: Context, private val webView: WebView)
         name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "unduhan.bin" }
 
     private fun toast(message: String) {
-        webView.post { Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
+        // Aman dari thread latar; tampil di Activity foreground atau
+        // jatuh ke pemberitahuan sistem bila aplikasi di latar.
+        PremiumToast.show(context, message)
     }
 
     companion object {

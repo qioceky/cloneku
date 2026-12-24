@@ -1,11 +1,9 @@
 package id.cloneku
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
 import androidx.core.view.WindowCompat
 
 /** Mode tema pilihan pengguna. */
@@ -21,8 +19,7 @@ enum class ThemeMode { TERANG, GELAP, SISTEM }
  * 2. Saat pengguna mengganti tema di pemilih:
  *    `ThemeManager.setMode(this, mode)` lalu `recreate()` — view yang sudah
  *    terlanjur dibangun membawa warna lama, jadi Activity harus dibangun ulang.
- * 3. Dialog: pakai [dialog] sebagai pengganti `AlertDialog.Builder(this)`
- *    agar dialog ikut gelap/terang, lalu panggil [tintDialog] sesudah `show()`.
+ * 3. Dialog memakai PremiumDialog yang membaca token GlassUi runtime.
  *
  * Default: instal baru = [ThemeMode.SISTEM] (mengikuti mode malam perangkat).
  * Pengguna lama (sudah punya data di `cloneku_data` sebelum fitur ini ada)
@@ -91,38 +88,6 @@ object ThemeManager {
 
     /** Label mode yang sedang aktif, mis. untuk teks baris pengaturan. */
     fun label(context: Context): String = label(mode(context))
-
-    /**
-     * Builder AlertDialog yang mengikuti tema aktif (dialog bawaan mengikuti
-     * tema aplikasi yang selalu terang, jadi di mode gelap harus dipaksa).
-     * Sesudah `show()`, panggil [tintDialog] untuk latar kartu + warna tombol.
-     */
-    fun dialog(context: Context): AlertDialog.Builder = AlertDialog.Builder(
-        context,
-        if (isDark(context)) {
-            android.R.style.Theme_Material_Dialog_Alert
-        } else {
-            android.R.style.Theme_Material_Light_Dialog_Alert
-        }
-    )
-
-    /** Poles dialog yang sudah tampil: latar kartu membulat + tombol aksen terbaca. */
-    fun tintDialog(dialog: AlertDialog) {
-        val ctx = dialog.context
-        dialog.window?.setBackgroundDrawable(
-            GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = GlassUi.dp(ctx, 20).toFloat()
-                setColor(GlassUi.CARD)
-                setStroke(GlassUi.dp(ctx, 1), GlassUi.BORDER)
-            }
-        )
-        // TILE_INK = warna aksen versi teks (indigo gelap di tema terang,
-        // indigo pucat di tema gelap) — selalu terbaca di atas CARD.
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(GlassUi.TILE_INK)
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(GlassUi.SUB)
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(GlassUi.SUB)
-    }
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
