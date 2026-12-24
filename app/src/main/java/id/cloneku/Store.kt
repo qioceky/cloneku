@@ -53,6 +53,16 @@ class Store(context: Context) {
         return svc
     }
 
+    /** Edit layanan kustom di tempat; id/akun/cookie tidak disentuh. */
+    fun editCustomService(id: String, name: String, url: String): ServiceDef? {
+        val host = hostOf(url) ?: return null
+        val current = customServices()
+        val existing = current.firstOrNull { it.id == id } ?: return null
+        val updated = existing.copy(name = name, url = url, hosts = listOf(host))
+        saveCustomServices(current.map { if (it.id == id) updated else it })
+        return updated
+    }
+
     fun deleteCustomService(id: String) {
         saveCustomServices(customServices().filterNot { it.id == id })
         val doomed = accounts().filter { it.serviceId == id }
@@ -91,7 +101,32 @@ class Store(context: Context) {
     }
 
     fun updateAccount(account: Account) {
-        saveAccounts(accounts().map { if (it.id == account.id) account else it })
+        // lastOpenedAt tidak boleh mundur: objek lama di tangan pemanggil
+        // (mis. toggle favorit dari daftar sebelum akun dibuka) tidak boleh
+        // menimpa cap waktu buka yang lebih baru di penyimpanan.
+        saveAccounts(accounts().map { stored ->
+            if (stored.id != account.id) stored
+            else account.copy(lastOpenedAt = maxOf(stored.lastOpenedAt, account.lastOpenedAt))
+        })
+    }
+
+    /**
+     * Catat waktu akun dibuka (untuk sortir "Terakhir dibuka").
+     * Hanya menyentuh field lastOpenedAt akun tersimpan — nama/favorit/cookie
+     * tidak diubah. Objek [account] ikut diperbarui agar UI yang memegangnya
+     * konsisten tanpa muat ulang. Mengembalikan false bila akun tidak ditemukan.
+     */
+    fun touchAccount(account: Account, now: Long = System.currentTimeMillis()): Boolean {
+        val stamp = now.coerceAtLeast(0L)
+        var found = false
+        saveAccounts(accounts().map { stored ->
+            if (stored.id == account.id) {
+                found = true
+                stored.copy(lastOpenedAt = maxOf(stored.lastOpenedAt, stamp))
+            } else stored
+        })
+        if (found) account.lastOpenedAt = maxOf(account.lastOpenedAt, stamp)
+        return found
     }
 
     /** Hapus akun SEKALIGUS cookie tersimpannya (perbaikan dari aplikasi asal). */
@@ -113,6 +148,9 @@ class Store(context: Context) {
         editor.apply()
         sessionCache = null
     }
+
+    /** Paksa baca ulang status sesi (mis. sesudah WebViewActivity memanen cookie). */
+    fun invalidateSessionCache() { sessionCache = null }
 
     /** Apakah akun punya cookie tersimpan — dari cache memori, bukan baca prefs per kartu. */
     fun hasSession(account: Account): Boolean {
@@ -196,7 +234,7 @@ class Store(context: Context) {
         val svcArr = root.optJSONArray("customServices") ?: JSONArray()
         val existingServices = customServices().toMutableList()
         for (i in 0 until svcArr.length()) {
-            val svc = ServiceDef.fromJson(svcArr.getJSONObject(i))
+            val svc = runCatching { ServiceDef.fromJson(svcArr.getJSONObject(i)) }.getOrNull() ?: continue
             if (existingServices.none { it.id == svc.id } && BuiltInServices.ALL.none { it.id == svc.id }) {
                 existingServices.add(svc)
             }
@@ -207,8 +245,8 @@ class Store(context: Context) {
         val current = accounts().toMutableList()
         var imported = 0
         for (i in 0 until accArr.length()) {
-            val o = accArr.getJSONObject(i)
-            val incoming = Account.fromJson(o)
+            val o = runCatching { accArr.getJSONObject(i) }.getOrNull() ?: continue
+            val incoming = runCatching { Account.fromJson(o) }.getOrNull() ?: continue
             val matchIdx = current.indexOfFirst {
                 it.serviceId == incoming.serviceId && it.number == incoming.number
             }
@@ -216,7 +254,12 @@ class Store(context: Context) {
             if (matchIdx >= 0) {
                 target = current[matchIdx].copy(
                     nameOverride = incoming.nameOverride,
-                    favorite = incoming.favorite
+                    favorite = incoming.favorite,
+                    // lastOpenedAt ikut sync (lewat Account.toJson), tetapi
+                    // impor tidak boleh memundurkannya: ambil yang terbesar.
+                    // File sync lama tanpa field ini terbaca 0 (fromJson),
+                    // jadi cap lokal tetap utuh dan impor tidak gagal.
+                    lastOpenedAt = maxOf(current[matchIdx].lastOpenedAt, incoming.lastOpenedAt)
                 )
                 current[matchIdx] = target
             } else {

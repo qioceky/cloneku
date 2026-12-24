@@ -45,7 +45,9 @@ data class Account(
     val serviceId: String,
     val number: Int,
     var nameOverride: String = "",
-    var favorite: Boolean = false
+    var favorite: Boolean = false,
+    /** Epoch millis terakhir akun dibuka; 0 = belum pernah dibuka / data lama. */
+    var lastOpenedAt: Long = 0L
 ) {
     fun displayName(serviceName: String): String =
         if (nameOverride.isBlank()) "$number $serviceName" else nameOverride
@@ -53,6 +55,7 @@ data class Account(
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("serviceId", serviceId); put("number", number)
         put("name", nameOverride); put("favorite", favorite)
+        put("lastOpenedAt", lastOpenedAt)
     }
 
     companion object {
@@ -61,7 +64,10 @@ data class Account(
             serviceId = o.getString("serviceId"),
             number = o.getInt("number"),
             nameOverride = o.optString("name", ""),
-            favorite = o.optBoolean("favorite", false)
+            favorite = o.optBoolean("favorite", false),
+            // Kompatibel mundur: JSON lama (v1.2.0 ke bawah) tanpa field ini
+            // terbaca sebagai 0; nilai negatif/rusak dijepit ke 0.
+            lastOpenedAt = o.optLong("lastOpenedAt", 0L).coerceAtLeast(0L)
         )
     }
 }

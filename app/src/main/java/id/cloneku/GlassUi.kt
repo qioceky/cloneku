@@ -17,19 +17,75 @@ import androidx.core.view.WindowInsetsCompat
  * Pembantu gaya Modern Minimal Soft (mockup C, dipilih user 2026-12-06):
  * latar biru-abu pucat, kartu putih sudut 20 + border tipis, satu aksen indigo.
  * Menggantikan gaya Liquid Glass v1.0.0–v1.1.0.
+ *
+ * Sejak v1.3.0 token di bawah adalah `var` runtime: [ThemeManager.apply]
+ * mengisinya dengan palet Terang/Gelap SEBELUM UI dibangun, dan semua helper
+ * di sini (serta pembaca token di Activity) membaca nilai runtime itu.
+ * Nilai awal = palet terang, jadi tampilan tidak berubah bila apply belum
+ * sempat dipanggil. Hanya diakses dari main thread.
  */
 object GlassUi {
 
-    val BG: Int = Color.parseColor("#F3F6FB")
-    val CARD: Int = Color.WHITE
-    val BORDER: Int = Color.parseColor("#E2E8F0")
-    val INK: Int = Color.parseColor("#1F2430")
-    val SUB: Int = Color.parseColor("#7A8194")
-    val ACCENT: Int = Color.parseColor("#4F46E5")
-    val ACCENT_INK: Int = Color.WHITE
-    val TILE_BG: Int = Color.parseColor("#EEF2FF")
-    val TILE_INK: Int = ACCENT
-    val STAR: Int = Color.parseColor("#F59E0B")
+    var BG: Int = Color.parseColor("#F3F6FB")
+        private set
+    var CARD: Int = Color.WHITE
+        private set
+    var BORDER: Int = Color.parseColor("#E2E8F0")
+        private set
+    var INK: Int = Color.parseColor("#1F2430")
+        private set
+    var SUB: Int = Color.parseColor("#667085")
+        private set
+    var ACCENT: Int = Color.parseColor("#4F46E5")
+        private set
+    var ACCENT_INK: Int = Color.WHITE
+        private set
+    var TILE_BG: Int = Color.parseColor("#EEF2FF")
+        private set
+    var TILE_INK: Int = Color.parseColor("#4F46E5")
+        private set
+    var STAR: Int = Color.parseColor("#D97706")
+        private set
+
+    /**
+     * Isi semua token dengan palet gelap/terang. Hanya dipanggil
+     * [ThemeManager.apply]; jangan panggil langsung dari UI.
+     *
+     * Palet gelap premium: latar biru-abu sangat gelap (bukan hitam pekat),
+     * kartu satu tingkat lebih terang + border halus sebagai pemisah utama
+     * (bayangan elevation nyaris tak terlihat di latar gelap), indigo
+     * diterangkan (#5A54E8) agar tombol aksen tetap hidup, dan TILE_INK
+     * dipisah jadi indigo pucat (#A5B4FC) karena aksen jenuh tidak terbaca
+     * sebagai teks/ikon kecil di atas tile gelap. Semua teks >= 4.5:1.
+     * Palet terang = Modern Minimal Soft lama, hanya SUB digelapkan
+     * (#7A8194 -> #667085, 3.89 -> 4.97:1 di kartu) dan STAR digelapkan
+     * (#F59E0B -> #D97706, 2.15 -> 3.19:1) agar lolos kontras.
+     */
+    internal fun applyPalette(dark: Boolean) {
+        if (dark) {
+            BG = Color.parseColor("#12151D")
+            CARD = Color.parseColor("#1D2230")
+            BORDER = Color.parseColor("#2C3347")
+            INK = Color.parseColor("#EDF0F7")
+            SUB = Color.parseColor("#A3ABC0")
+            ACCENT = Color.parseColor("#5A54E8")
+            ACCENT_INK = Color.WHITE
+            TILE_BG = Color.parseColor("#262B4A")
+            TILE_INK = Color.parseColor("#A5B4FC")
+            STAR = Color.parseColor("#FBBF24")
+        } else {
+            BG = Color.parseColor("#F3F6FB")
+            CARD = Color.WHITE
+            BORDER = Color.parseColor("#E2E8F0")
+            INK = Color.parseColor("#1F2430")
+            SUB = Color.parseColor("#667085")
+            ACCENT = Color.parseColor("#4F46E5")
+            ACCENT_INK = Color.WHITE
+            TILE_BG = Color.parseColor("#EEF2FF")
+            TILE_INK = Color.parseColor("#4F46E5")
+            STAR = Color.parseColor("#D97706")
+        }
+    }
 
     fun dp(context: Context, value: Int): Int =
         (value * context.resources.displayMetrics.density).toInt()

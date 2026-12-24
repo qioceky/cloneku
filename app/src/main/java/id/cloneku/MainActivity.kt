@@ -3,21 +3,14 @@ package id.cloneku
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
-import android.text.Editable
 import android.text.InputType
-import android.text.TextWatcher
-import android.view.Gravity
 import android.view.View
-import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.PopupMenu
 import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.Toast
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -25,13 +18,19 @@ import java.io.InputStreamReader
 class MainActivity : Activity() {
 
     private lateinit var store: Store
+    private lateinit var accountPrefs: AccountPrefsStore
     private lateinit var listContainer: LinearLayout
-    private lateinit var proxyChipLabel: TextView
+    private lateinit var statsContainer: LinearLayout
+    private lateinit var homeHeader: HomeUi.Header
+    private lateinit var navBar: NavUi.NavBarHandle
     private var currentTab: ServiceCategory = ServiceCategory.AI
     private var searchQuery: String = ""
     private val searchHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val searchRunnable = Runnable { renderList() }
     private val expandedServices = mutableSetOf<String>()
+
+    private var settingsPanel: SettingsPanel? = null
+    private var settingsDialog: AlertDialog? = null
 
     private var pendingImportAccount: Account? = null
     private var pendingImportAll = false
@@ -41,13 +40,17 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ThemeManager.apply(this)
         store = Store(this)
+        accountPrefs = AccountPrefsStore(this)
         ProxySettings.apply(this)
         buildUi()
     }
 
     override fun onResume() {
         super.onResume()
+        // Cookie bisa baru dipanen WebViewActivity: status sesi jangan basi.
+        if (::store.isInitialized) store.invalidateSessionCache()
         refreshProxyChip()
         renderList()
     }
@@ -56,165 +59,117 @@ class MainActivity : Activity() {
     private fun buildUi() {
         val root = GlassUi.column(this).apply {
             background = GlassUi.appBackground()
-            setPadding(GlassUi.dp(this@MainActivity, 16), GlassUi.dp(this@MainActivity, 20),
-                GlassUi.dp(this@MainActivity, 16), GlassUi.dp(this@MainActivity, 16))
+            setPadding(
+                GlassUi.dp(this@MainActivity, 16), GlassUi.dp(this@MainActivity, 20),
+                GlassUi.dp(this@MainActivity, 16), GlassUi.dp(this@MainActivity, 12)
+            )
         }
-        GlassUi.applyBarInsets(root, 16, 20, 16, 16)
+        GlassUi.applyBarInsets(root, 16, 20, 16, 12)
 
-        // Header
-        val header = GlassUi.row(this).apply {
-            layoutParams = GlassUi.matchWrap()
-        }
-        val logo = faIcon(this, Fa.CLONE, 24f, GlassUi.TILE_INK).apply {
-            background = GlassUi.tile(this@MainActivity, 16)
-            layoutParams = LinearLayout.LayoutParams(GlassUi.dp(this@MainActivity, 52), GlassUi.dp(this@MainActivity, 52))
-        }
-        header.addView(logo)
-        val titleCol = GlassUi.column(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            setPadding(GlassUi.dp(this@MainActivity, 12), 0, 0, 0)
-        }
-        titleCol.addView(GlassUi.text(this, "CloneKu", 26f, bold = true))
-        titleCol.addView(GlassUi.text(this, "Semua akun, satu aplikasi", 14f, bold = false, color = GlassUi.SUB))
-        header.addView(titleCol)
+        homeHeader = HomeUi.header(
+            this,
+            proxyLabel = ProxySettings.statusText(this),
+            proxyActive = store.proxyEnabled(),
+            onProxyClick = { toggleProxy() }
+        )
+        root.addView(homeHeader.view)
 
-        val proxyChip = GlassUi.row(this).apply {
-            layoutParams = GlassUi.wrapWrap()
-            background = GlassUi.pill(this@MainActivity, active = false)
-            setPadding(GlassUi.dp(this@MainActivity, 12), GlassUi.dp(this@MainActivity, 7),
-                GlassUi.dp(this@MainActivity, 12), GlassUi.dp(this@MainActivity, 7))
-            isClickable = true
-            setOnClickListener { toggleProxy() }
-        }
-        proxyChip.addView(faIcon(this, Fa.SHIELD, 13f, GlassUi.INK))
-        proxyChipLabel = TextView(this).apply {
-            textSize = 13f
-            setTextColor(GlassUi.INK)
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            layoutParams = GlassUi.wrapWrap().apply {
-                setMargins(GlassUi.dp(this@MainActivity, 7), 0, 0, 0)
-            }
-        }
-        proxyChip.addView(proxyChipLabel)
-        header.addView(proxyChip)
-        root.addView(header)
-
-        // Search + menu
-        val searchRow = GlassUi.row(this).apply {
+        statsContainer = GlassUi.column(this).apply {
             layoutParams = GlassUi.matchWrap()
             GlassUi.margins(this, 0, GlassUi.dp(this@MainActivity, 16), 0, 0)
         }
-        val searchBox = GlassUi.row(this).apply {
-            elevation = GlassUi.dp(this@MainActivity, 2).toFloat()
-            background = GlassUi.card(this@MainActivity, 999)
-            setPadding(GlassUi.dp(this@MainActivity, 16), GlassUi.dp(this@MainActivity, 4),
-                GlassUi.dp(this@MainActivity, 10), GlassUi.dp(this@MainActivity, 4))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        searchBox.addView(faIcon(this, Fa.SEARCH, 15f, GlassUi.SUB))
-        val search = EditText(this).apply {
-            hint = "Cari akun..."
-            setHintTextColor(GlassUi.SUB)
-            setTextColor(GlassUi.INK)
-            background = null
-            setPadding(GlassUi.dp(this@MainActivity, 10), GlassUi.dp(this@MainActivity, 8),
-                GlassUi.dp(this@MainActivity, 6), GlassUi.dp(this@MainActivity, 8))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            addTextChangedListener(object : TextWatcher {
-                override fun afterTextChanged(s: Editable?) {
-                    searchQuery = s?.toString()?.trim()?.lowercase() ?: ""
-                    // Debounce 250 ms: daftar tidak dibangun ulang tiap ketikan.
-                    searchHandler.removeCallbacks(searchRunnable)
-                    searchHandler.postDelayed(searchRunnable, 250)
-                }
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            })
-        }
-        searchBox.addView(search)
-        searchRow.addView(searchBox)
-        val menuBtn = GlassUi.iconButton(this, Fa.BARS, "Menu", dark = false).apply {
-            layoutParams = GlassUi.wrapWrap()
-            GlassUi.margins(this, GlassUi.dp(this@MainActivity, 10), 0, 0, 0)
-            setOnClickListener { showMainMenu(it) }
-        }
-        searchRow.addView(menuBtn)
-        root.addView(searchRow)
+        root.addView(statsContainer)
 
-        // Tabs
-        val tabs = GlassUi.row(this).apply {
+        // Pencarian + tombol pengaturan
+        val searchRow = GlassUi.row(this).apply {
             layoutParams = GlassUi.matchWrap()
             GlassUi.margins(this, 0, GlassUi.dp(this@MainActivity, 14), 0, 0)
         }
-        listOf(
-            Triple(ServiceCategory.AI, "AI", Fa.ROBOT),
-            Triple(ServiceCategory.SOCIAL, "Media Sosial", Fa.HASHTAG),
-            Triple(ServiceCategory.CUSTOM, "Akun", Fa.USER)
-        ).forEach { (cat, label, glyph) ->
-            val btn = GlassUi.row(this).apply {
-                gravity = Gravity.CENTER
-                tag = cat
-                isClickable = true
-                setPadding(GlassUi.dp(this@MainActivity, 8), GlassUi.dp(this@MainActivity, 10),
-                    GlassUi.dp(this@MainActivity, 8), GlassUi.dp(this@MainActivity, 10))
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    setMargins(0, 0, GlassUi.dp(this@MainActivity, 8), 0)
-                }
-                setOnClickListener {
-                    currentTab = cat
-                    refreshTabs(tabs)
-                    renderList()
-                }
-            }
-            btn.addView(faIcon(this, glyph, 14f, GlassUi.INK))
-            btn.addView(TextView(this).apply {
-                text = label
-                textSize = 14f
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-                layoutParams = GlassUi.wrapWrap().apply {
-                    setMargins(GlassUi.dp(this@MainActivity, 7), 0, 0, 0)
-                }
-            })
-            tabs.addView(btn)
+        val search = NavUi.searchBar(this) { raw ->
+            searchQuery = raw.trim().lowercase()
+            // Debounce 250 ms: daftar tidak dibangun ulang tiap ketikan.
+            searchHandler.removeCallbacks(searchRunnable)
+            searchHandler.postDelayed(searchRunnable, 250)
         }
-        root.addView(tabs)
-        refreshTabs(tabs)
+        search.view.layoutParams =
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        searchRow.addView(search.view)
+        val settingsBtn = GlassUi.iconButton(this, Fa.BARS, null, dark = false).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                GlassUi.dp(this@MainActivity, 52), GlassUi.dp(this@MainActivity, 52)
+            )
+            GlassUi.margins(this, GlassUi.dp(this@MainActivity, 10), 0, 0, 0)
+            contentDescription = "Pengaturan"
+            setOnClickListener { showSettings() }
+        }
+        searchRow.addView(settingsBtn)
+        root.addView(searchRow)
 
-        // List
+        // Daftar layanan + akun
         val scroll = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
             )
             GlassUi.margins(this, 0, GlassUi.dp(this@MainActivity, 14), 0, 0)
+            isVerticalScrollBarEnabled = false
         }
         listContainer = GlassUi.column(this).apply {
             layoutParams = GlassUi.matchWrap()
+            setPadding(0, 0, 0, GlassUi.dp(this@MainActivity, 8))
         }
         scroll.addView(listContainer)
         root.addView(scroll)
+
+        // Navbar floating pill di bawah
+        navBar = NavUi.floatingNavBar(
+            this,
+            selected = currentTab,
+            badges = NavUi.accountCounts(store.allServices(), store.accounts())
+        ) { cat ->
+            val from = currentTab
+            currentTab = cat
+            renderList()
+            NavUi.animateTabChange(listContainer, from, cat)
+        }
+        navBar.view.layoutParams = GlassUi.matchWrap().apply {
+            setMargins(0, GlassUi.dp(this@MainActivity, 10), 0, 0)
+        }
+        root.addView(navBar.view)
 
         setContentView(root)
         refreshProxyChip()
         renderList()
     }
 
-    private fun refreshTabs(tabs: LinearLayout) {
-        for (i in 0 until tabs.childCount) {
-            val btn = tabs.getChildAt(i) as LinearLayout
-            val active = btn.tag == currentTab
-            btn.background = GlassUi.pill(this, active)
-            val color = if (active) GlassUi.ACCENT_INK else GlassUi.INK
-            (btn.getChildAt(0) as TextView).setTextColor(color)
-            (btn.getChildAt(1) as TextView).setTextColor(color)
+    private fun refreshProxyChip() {
+        if (::homeHeader.isInitialized) {
+            homeHeader.setProxy(ProxySettings.statusText(this), store.proxyEnabled())
         }
     }
 
-    private fun refreshProxyChip() {
-        if (::proxyChipLabel.isInitialized) proxyChipLabel.text = ProxySettings.statusText(this)
+    private fun refreshStatsAndBadges() {
+        val accounts = store.accounts()
+        if (::statsContainer.isInitialized) {
+            statsContainer.removeAllViews()
+            statsContainer.addView(
+                HomeUi.statsRow(
+                    this,
+                    HomeUi.Stats(
+                        totalAccounts = accounts.size,
+                        favoriteAccounts = accounts.count { it.favorite },
+                        activeSessions = accounts.count { store.hasSession(it) }
+                    )
+                )
+            )
+        }
+        if (::navBar.isInitialized) {
+            navBar.setBadges(NavUi.accountCounts(store.allServices(), accounts))
+        }
     }
 
     private fun renderList() {
         if (!::listContainer.isInitialized) return
+        refreshStatsAndBadges()
         listContainer.removeAllViews()
         val services = store.allServices().filter { svc ->
             when (currentTab) {
@@ -225,154 +180,92 @@ class MainActivity : Activity() {
         }
         var anyShown = false
         services.forEach { svc ->
-            val accounts = store.accountsOf(svc.id).filter { acc ->
+            val searched = store.accountsOf(svc.id).filter { acc ->
                 searchQuery.isEmpty() ||
                     acc.displayName(svc.name).lowercase().contains(searchQuery) ||
                     svc.name.lowercase().contains(searchQuery)
             }
-            if (searchQuery.isNotEmpty() && accounts.isEmpty() &&
+            if (searchQuery.isNotEmpty() && searched.isEmpty() &&
                 !svc.name.lowercase().contains(searchQuery)
             ) return@forEach
+            val accounts = AccountPrefs.apply(
+                searched,
+                accountPrefs.sortMode,
+                accountPrefs.sessionFilter,
+                hasSession = { store.hasSession(it) },
+                nameOf = { it.displayName(svc.name) }
+            )
+            // Filter sesi/favorit aktif: layanan tanpa akun lolos filter disembunyikan,
+            // kecuali saat mencari nama layanan itu sendiri.
+            if (accounts.isEmpty() && searched.isNotEmpty()) return@forEach
             anyShown = true
-            listContainer.addView(serviceHeader(svc))
             val expanded = expandedServices.contains(svc.id) || searchQuery.isNotEmpty() ||
                 currentTab == ServiceCategory.CUSTOM
+            listContainer.addView(
+                HomeUi.serviceCard(
+                    this, svc,
+                    accountCount = store.accountsOf(svc.id).size,
+                    expanded = expanded,
+                    onToggle = {
+                        if (expandedServices.contains(svc.id)) expandedServices.remove(svc.id)
+                        else expandedServices.add(svc.id)
+                        renderList()
+                    },
+                    onAddAccount = { addAccount(svc) }
+                )
+            )
             if (expanded) {
-                accounts.forEach { acc -> listContainer.addView(accountCard(svc, acc)) }
-                if (accounts.isEmpty()) {
-                    val empty = GlassUi.column(this).apply {
-                        layoutParams = GlassUi.matchWrap()
-                        gravity = Gravity.CENTER_HORIZONTAL
-                        setPadding(0, GlassUi.dp(this@MainActivity, 10), 0, GlassUi.dp(this@MainActivity, 14))
-                    }
-                    empty.addView(faIcon(this, Fa.CIRCLE_PLUS, 26f, GlassUi.SUB))
-                    empty.addView(
-                        GlassUi.text(this, "Belum ada akun. Ketuk + untuk menambah.", 13f, false, GlassUi.SUB)
-                            .apply { GlassUi.margins(this, 0, GlassUi.dp(this@MainActivity, 8), 0, 0) }
+                accounts.forEach { acc ->
+                    listContainer.addView(
+                        AccountUi.card(
+                            this, svc, acc,
+                            hasSession = store.hasSession(acc),
+                            lastOpenedAt = acc.lastOpenedAt.takeIf { it > 0L },
+                            onOpen = { openAccount(svc, acc) },
+                            onToggleFavorite = {
+                                acc.favorite = !acc.favorite
+                                store.updateAccount(acc)
+                                renderList()
+                            },
+                            onRename = { renameAccount(svc, acc) },
+                            onDelete = { confirmDeleteAccount(svc, acc) },
+                            onExport = { exportAccountCookies(svc, acc) },
+                            onImport = {
+                                pendingImportAccount = acc
+                                pendingImportAll = false
+                                pendingSyncImport = false
+                                pickFile()
+                            }
+                        )
                     )
-                    listContainer.addView(empty)
+                }
+                if (accounts.isEmpty()) {
+                    listContainer.addView(
+                        HomeUi.emptyAccounts(this, svc.name) { addAccount(svc) }
+                    )
                 }
             }
         }
         if (!anyShown) {
             listContainer.addView(
-                GlassUi.text(this, "Tidak ada hasil untuk pencarian ini.", 14f, false, GlassUi.SUB)
-            )
-        }
-    }
-
-    private fun serviceHeader(svc: ServiceDef): View {
-        val card = GlassUi.row(this).apply {
-            layoutParams = GlassUi.matchWrap()
-            minimumHeight = GlassUi.dp(this@MainActivity, 72)
-            elevation = GlassUi.dp(this@MainActivity, 2).toFloat()
-            background = GlassUi.card(this@MainActivity, 20)
-            setPadding(GlassUi.dp(this@MainActivity, 14), GlassUi.dp(this@MainActivity, 12),
-                GlassUi.dp(this@MainActivity, 14), GlassUi.dp(this@MainActivity, 12))
-            GlassUi.margins(this, 0, 0, 0, GlassUi.dp(this@MainActivity, 10))
-            setOnClickListener {
-                if (expandedServices.contains(svc.id)) expandedServices.remove(svc.id)
-                else expandedServices.add(svc.id)
-                renderList()
-            }
-        }
-        val (glyph, isBrands) = Fa.serviceIcon(svc.id)
-        val initial = faIcon(this, glyph, 21f, GlassUi.TILE_INK, brandsFont = isBrands).apply {
-            background = GlassUi.tile(this@MainActivity, 14)
-            layoutParams = LinearLayout.LayoutParams(GlassUi.dp(this@MainActivity, 48), GlassUi.dp(this@MainActivity, 48))
-        }
-        card.addView(initial)
-        val col = GlassUi.column(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            setPadding(GlassUi.dp(this@MainActivity, 12), 0, 0, 0)
-        }
-        col.addView(GlassUi.text(this, svc.name, 17f, bold = true))
-        val count = store.accountsOf(svc.id).size
-        col.addView(GlassUi.text(this, "$count/${svc.maxAccounts} akun", 13f, false, GlassUi.SUB))
-        card.addView(col)
-
-        val addBtn = GlassUi.iconButton(this, Fa.PLUS, null, dark = true, iconSizeSp = 16f).apply {
-            layoutParams = GlassUi.wrapWrap()
-            setOnClickListener { addAccount(svc) }
-        }
-        card.addView(addBtn)
-        val chevron = faIcon(
-            this,
-            if (expandedServices.contains(svc.id)) Fa.CHEVRON_DOWN else Fa.CHEVRON_RIGHT,
-            13f, GlassUi.SUB
-        ).apply {
-            layoutParams = GlassUi.wrapWrap()
-            GlassUi.margins(this, GlassUi.dp(this@MainActivity, 8), 0, 0, 0)
-        }
-        card.addView(chevron)
-        return card
-    }
-
-    private fun accountCard(svc: ServiceDef, acc: Account): View {
-        val card = GlassUi.column(this).apply {
-            layoutParams = GlassUi.matchWrap()
-            elevation = GlassUi.dp(this@MainActivity, 2).toFloat()
-            background = GlassUi.card(this@MainActivity, 20)
-            setPadding(GlassUi.dp(this@MainActivity, 16), GlassUi.dp(this@MainActivity, 12),
-                GlassUi.dp(this@MainActivity, 16), GlassUi.dp(this@MainActivity, 14))
-            GlassUi.margins(this, 0, 0, 0, GlassUi.dp(this@MainActivity, 10))
-        }
-        val topRow = GlassUi.row(this).apply {
-            layoutParams = GlassUi.matchWrap()
-        }
-        val name = GlassUi.text(this, acc.displayName(svc.name), 16f, bold = true).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        topRow.addView(name)
-        val star = faIcon(
-            this, Fa.STAR, 17f,
-            if (acc.favorite) GlassUi.STAR else GlassUi.SUB
-        ).apply {
-            layoutParams = GlassUi.wrapWrap()
-            setPadding(GlassUi.dp(this@MainActivity, 6), GlassUi.dp(this@MainActivity, 4),
-                GlassUi.dp(this@MainActivity, 6), GlassUi.dp(this@MainActivity, 4))
-            setOnClickListener {
-                acc.favorite = !acc.favorite
-                store.updateAccount(acc)
-                renderList()
-            }
-        }
-        topRow.addView(star)
-        card.addView(topRow)
-
-        if (store.hasSession(acc)) {
-            val statusRow = GlassUi.row(this).apply {
-                layoutParams = GlassUi.matchWrap()
-                GlassUi.margins(this, 0, GlassUi.dp(this@MainActivity, 5), 0, 0)
-            }
-            statusRow.addView(faIcon(this, Fa.COOKIE, 12f, GlassUi.SUB))
-            statusRow.addView(
-                GlassUi.text(this, "Sesi tersimpan", 12f, false, GlassUi.SUB).apply {
-                    layoutParams = GlassUi.wrapWrap().apply {
-                        setMargins(GlassUi.dp(this@MainActivity, 6), 0, 0, 0)
+                when {
+                    searchQuery.isNotEmpty() -> HomeUi.emptyState(
+                        this, Fa.SEARCH,
+                        "Tidak ada hasil",
+                        "Tidak ada akun atau layanan yang cocok dengan pencarian ini."
+                    )
+                    currentTab == ServiceCategory.CUSTOM && store.customServices().isEmpty() &&
+                        store.accounts().isEmpty() -> HomeUi.emptyServices(this) {
+                        addCustomServiceDialog()
                     }
+                    else -> HomeUi.emptyState(
+                        this, Fa.USER,
+                        "Belum ada akun di sini",
+                        "Ketuk tombol tambah pada layanan untuk membuat akun pertama."
+                    )
                 }
             )
-            card.addView(statusRow)
         }
-
-        val btnRow = GlassUi.row(this).apply {
-            layoutParams = GlassUi.matchWrap()
-            GlassUi.margins(this, 0, GlassUi.dp(this@MainActivity, 10), 0, 0)
-        }
-        val openBtn = GlassUi.iconButton(this, Fa.OPEN_EXTERNAL, "BUKA", dark = true).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            setOnClickListener { openAccount(svc, acc) }
-        }
-        btnRow.addView(openBtn)
-        val moreBtn = GlassUi.iconButton(this, Fa.ELLIPSIS, null, dark = false, iconSizeSp = 16f).apply {
-            layoutParams = GlassUi.wrapWrap()
-            GlassUi.margins(this, GlassUi.dp(this@MainActivity, 10), 0, 0, 0)
-            setOnClickListener { showAccountMenu(it, svc, acc) }
-        }
-        btnRow.addView(moreBtn)
-        card.addView(btnRow)
-        return card
     }
 
     // ================= Aksi akun =================
@@ -388,6 +281,7 @@ class MainActivity : Activity() {
     }
 
     private fun openAccount(svc: ServiceDef, acc: Account) {
+        store.touchAccount(acc)
         val intent = Intent(this, WebViewActivity::class.java).apply {
             putExtra(WebViewActivity.EXTRA_SERVICE_ID, svc.id)
             putExtra(WebViewActivity.EXTRA_ACCOUNT_ID, acc.id)
@@ -395,42 +289,15 @@ class MainActivity : Activity() {
         startActivity(intent)
     }
 
-    private fun showAccountMenu(anchor: View, svc: ServiceDef, acc: Account) {
-        val menu = PopupMenu(this, anchor)
-        menu.menu.add("Ganti Nama")
-        menu.menu.add(if (acc.favorite) "Hapus dari Favorit" else "Jadikan Favorit")
-        menu.menu.add("Export Cookie Akun Ini")
-        menu.menu.add("Import Cookie ke Akun Ini")
-        menu.menu.add("Hapus Akun")
-        menu.setOnMenuItemClickListener { item ->
-            when (item.title.toString()) {
-                "Ganti Nama" -> renameAccount(svc, acc)
-                "Jadikan Favorit", "Hapus dari Favorit" -> {
-                    acc.favorite = !acc.favorite
-                    store.updateAccount(acc)
-                    renderList()
-                }
-                "Export Cookie Akun Ini" -> exportAccountCookies(svc, acc)
-                "Import Cookie ke Akun Ini" -> {
-                    pendingImportAccount = acc
-                    pendingImportAll = false
-                    pendingSyncImport = false
-                    pickFile()
-                }
-                "Hapus Akun" -> confirmDeleteAccount(svc, acc)
-            }
-            true
-        }
-        menu.show()
-    }
-
     private fun renameAccount(svc: ServiceDef, acc: Account) {
         val input = EditText(this).apply {
             setText(acc.nameOverride)
             hint = "Kosong = ${acc.number} ${svc.name}"
+            setTextColor(GlassUi.INK)
+            setHintTextColor(GlassUi.SUB)
         }
-        AlertDialog.Builder(this)
-            .setTitle("Ganti Nama Akun")
+        val dialog = ThemeManager.dialog(this)
+            .setTitle("Ganti nama akun")
             .setView(input)
             .setPositiveButton("Simpan") { _, _ ->
                 acc.nameOverride = input.text.toString().trim()
@@ -439,11 +306,12 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Batal", null)
             .show()
+        ThemeManager.tintDialog(dialog)
     }
 
     private fun confirmDeleteAccount(svc: ServiceDef, acc: Account) {
-        AlertDialog.Builder(this)
-            .setTitle("Hapus Akun?")
+        val dialog = ThemeManager.dialog(this)
+            .setTitle("Hapus akun?")
             .setMessage(
                 "Akun ${acc.displayName(svc.name)} dan cookie tersimpannya akan dihapus permanen dari perangkat ini."
             )
@@ -455,103 +323,164 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Batal", null)
             .show()
+        ThemeManager.tintDialog(dialog)
     }
 
-    // ================= Menu utama =================
-    private fun showMainMenu(anchor: View) {
-        val menu = PopupMenu(this, anchor)
-        menu.menu.add(if (store.proxyEnabled()) "Matikan Proxy" else "Nyalakan Proxy")
-        menu.menu.add("Pengaturan Proxy")
-        menu.menu.add("Tambah Layanan Kustom")
-        menu.menu.add("Export Cookie Semua Akun")
-        menu.menu.add("Import Cookie Semua Akun")
-        menu.menu.add("Export File Sync")
-        menu.menu.add("Import File Sync")
-        menu.menu.add("Tentang CloneKu")
-        menu.setOnMenuItemClickListener { item ->
-            when (item.title.toString()) {
-                "Nyalakan Proxy", "Matikan Proxy" -> toggleProxy()
-                "Pengaturan Proxy" -> showProxyDialog()
-                "Tambah Layanan Kustom" -> addCustomServiceDialog()
-                "Export Cookie Semua Akun" -> exportAllCookies()
-                "Import Cookie Semua Akun" -> {
+    // ================= Pengaturan =================
+    private fun settingsState(): SettingsUiState = SettingsUiState(
+        themeMode = when (ThemeManager.mode(this)) {
+            ThemeMode.TERANG -> SettingsThemeMode.LIGHT
+            ThemeMode.GELAP -> SettingsThemeMode.DARK
+            ThemeMode.SISTEM -> SettingsThemeMode.SYSTEM
+        },
+        accountSort = when (accountPrefs.sortMode) {
+            SortMode.NAMA -> SettingsAccountSort.NAME
+            SortMode.FAVORIT_DULU -> SettingsAccountSort.FAVORITES_FIRST
+            SortMode.TERAKHIR_DIBUKA -> SettingsAccountSort.LAST_OPENED
+            SortMode.SESI_AKTIF_DULU -> SettingsAccountSort.ACTIVE_SESSION_FIRST
+        },
+        accountFilter = when (accountPrefs.sessionFilter) {
+            SessionFilter.SEMUA -> SettingsAccountFilter.ALL
+            SessionFilter.AKTIF -> SettingsAccountFilter.WITH_SESSION
+            SessionFilter.BELUM_MASUK -> SettingsAccountFilter.WITHOUT_SESSION
+            SessionFilter.FAVORIT -> SettingsAccountFilter.FAVORITES
+        },
+        accountCount = store.accounts().size,
+        customServices = store.customServices(),
+        customServiceAccountCounts = store.customServices()
+            .associate { it.id to store.accountsOf(it.id).size },
+        proxyEnabled = store.proxyEnabled(),
+        proxySummary = if (store.proxyHost().isNotBlank() && store.proxyPort() > 0) {
+            "${store.proxyHost()}:${store.proxyPort()}"
+        } else "",
+        appVersion = runCatching {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+        }.getOrDefault(""),
+        packageName = packageName
+    )
+
+    private fun refreshSettings() {
+        settingsPanel?.refresh(settingsState())
+    }
+
+    private fun showSettings() {
+        val panel = SettingsUi.buildPanel(
+            this,
+            settingsState(),
+            SettingsUiCallbacks(
+                onThemeModeChange = { mode ->
+                    ThemeManager.setMode(
+                        this,
+                        when (mode) {
+                            SettingsThemeMode.LIGHT -> ThemeMode.TERANG
+                            SettingsThemeMode.DARK -> ThemeMode.GELAP
+                            SettingsThemeMode.SYSTEM -> ThemeMode.SISTEM
+                        }
+                    )
+                    settingsDialog?.dismiss()
+                    recreate()
+                },
+                onAccountSortChange = { sort ->
+                    accountPrefs.sortMode = when (sort) {
+                        SettingsAccountSort.NAME -> SortMode.NAMA
+                        SettingsAccountSort.FAVORITES_FIRST -> SortMode.FAVORIT_DULU
+                        SettingsAccountSort.LAST_OPENED -> SortMode.TERAKHIR_DIBUKA
+                        SettingsAccountSort.ACTIVE_SESSION_FIRST -> SortMode.SESI_AKTIF_DULU
+                    }
+                    renderList()
+                },
+                onAccountFilterChange = { filter ->
+                    accountPrefs.sessionFilter = when (filter) {
+                        SettingsAccountFilter.ALL -> SessionFilter.SEMUA
+                        SettingsAccountFilter.WITH_SESSION -> SessionFilter.AKTIF
+                        SettingsAccountFilter.WITHOUT_SESSION -> SessionFilter.BELUM_MASUK
+                        SettingsAccountFilter.FAVORITES -> SessionFilter.FAVORIT
+                    }
+                    renderList()
+                },
+                onAddCustomService = { addCustomServiceDialog() },
+                onEditCustomService = { svc ->
+                    SettingsUi.showCustomServiceDialog(this, svc) { name, url ->
+                        if (store.editCustomService(svc.id, name, url) == null) {
+                            toast("URL tidak valid")
+                        } else {
+                            toast("Layanan $name diperbarui")
+                        }
+                        refreshSettings()
+                        renderList()
+                    }
+                },
+                onDeleteCustomService = { svc ->
+                    // Konfirmasi sudah ditampilkan panel; jangan dobel.
+                    store.deleteCustomService(svc.id)
+                    if (SingleSlotCache.serviceId == svc.id) SingleSlotCache.clear()
+                    refreshSettings()
+                    renderList()
+                    toast("Layanan ${svc.name} dihapus beserta akunnya")
+                },
+                onToggleProxy = { wantOn ->
+                    if (wantOn && (store.proxyHost().isBlank() || store.proxyPort() <= 0)) {
+                        // Switch panel bergerak optimistis: kembalikan ke keadaan asli.
+                        refreshSettings()
+                        showProxyDialog()
+                    } else {
+                        store.setProxyEnabled(wantOn)
+                        val ok = ProxySettings.apply(this)
+                        refreshProxyChip()
+                        refreshSettings()
+                        if (!ok) toast("WebView perangkat ini tidak mendukung proxy override")
+                        else toast(ProxySettings.statusText(this))
+                    }
+                },
+                onOpenProxySettings = { showProxyDialog() },
+                onExportAllCookies = { exportAllCookies() },
+                onImportAllCookies = {
                     pendingImportAccount = null
                     pendingImportAll = true
                     pendingSyncImport = false
                     pickFile()
-                }
-                "Export File Sync" -> {
+                },
+                onExportSync = {
                     pendingExportText = store.buildSyncJson().toString(2)
                     pendingExportFileName = "cloneku-sync.json"
                     createFile(pendingExportFileName, "application/json")
-                }
-                "Import File Sync" -> {
+                },
+                onImportSync = {
                     pendingImportAccount = null
                     pendingImportAll = false
                     pendingSyncImport = true
                     pickFile()
-                }
-                "Tentang CloneKu" -> showAbout()
-            }
-            true
-        }
-        menu.show()
-    }
-
-    private fun showAbout() {
-        AlertDialog.Builder(this)
-            .setTitle("Tentang CloneKu")
-            .setMessage(
-                "CloneKu 1.2.0\n\n" +
-                    "Pengelola multi-akun WebView: Muse AI maks 1.000 akun, " +
-                    "Instagram/Facebook/TikTok/YouTube/X/Threads maks 100, plus layanan kustom bebas.\n\n" +
-                    "Isolasi akun memakai tukar cookie di satu WebView bersama. " +
-                    "Cookie tersimpan hanya di perangkat ini; file export/sync berisi cookie sesi, " +
-                    "jangan dibagikan ke orang lain. Password proxy tidak ikut file export/sync.\n\n" +
-                    "Ikon: Font Awesome Free 6.5.2 (CC BY 4.0) — fontawesome.com"
+                },
+                onBack = { settingsDialog?.dismiss() }
             )
-            .setPositiveButton("Tutup", null)
+        )
+        settingsPanel = panel
+        val dialog = ThemeManager.dialog(this)
+            .setView(panel.view)
             .show()
+        ThemeManager.tintDialog(dialog)
+        settingsDialog = dialog
+        dialog.setOnDismissListener {
+            settingsPanel = null
+            settingsDialog = null
+            renderList()
+        }
     }
 
     private fun addCustomServiceDialog() {
-        val layout = GlassUi.column(this).apply {
-            setPadding(GlassUi.dp(this@MainActivity, 20), GlassUi.dp(this@MainActivity, 12),
-                GlassUi.dp(this@MainActivity, 20), 0)
-        }
-        val nameInput = EditText(this).apply {
-            layoutParams = GlassUi.matchWrap()
-            hint = "Nama layanan (bebas)"
-        }
-        val urlInput = EditText(this).apply {
-            layoutParams = GlassUi.matchWrap()
-            hint = "URL layanan, mis. https://contoh.com"
-            inputType = InputType.TYPE_TEXT_VARIATION_URI
-        }
-        layout.addView(nameInput)
-        layout.addView(urlInput)
-        AlertDialog.Builder(this)
-            .setTitle("Tambah Layanan Kustom")
-            .setView(layout)
-            .setPositiveButton("Tambah") { _, _ ->
-                val name = nameInput.text.toString().trim()
-                var url = urlInput.text.toString().trim()
-                if (name.isBlank() || url.isBlank()) {
-                    toast("Nama dan URL wajib diisi")
-                    return@setPositiveButton
-                }
-                if (!url.startsWith("http://") && !url.startsWith("https://")) url = "https://$url"
-                val svc = store.addCustomService(name, url)
-                if (svc == null) toast("URL tidak valid")
-                else {
-                    currentTab = ServiceCategory.CUSTOM
-                    expandedServices.add(svc.id)
-                    renderList()
-                    toast("Layanan $name ditambahkan")
-                }
+        SettingsUi.showCustomServiceDialog(this, null) { name, url ->
+            val svc = store.addCustomService(name, url)
+            if (svc == null) {
+                toast("URL tidak valid")
+            } else {
+                currentTab = ServiceCategory.CUSTOM
+                if (::navBar.isInitialized) navBar.setSelected(ServiceCategory.CUSTOM)
+                expandedServices.add(svc.id)
+                renderList()
+                toast("Layanan $name ditambahkan")
             }
-            .setNegativeButton("Batal", null)
-            .show()
+            refreshSettings()
+        }
     }
 
     // ================= Proxy =================
@@ -563,39 +492,41 @@ class MainActivity : Activity() {
         store.setProxyEnabled(!store.proxyEnabled())
         val ok = ProxySettings.apply(this)
         refreshProxyChip()
+        refreshSettings()
         if (!ok) toast("WebView perangkat ini tidak mendukung proxy override")
         else toast(ProxySettings.statusText(this))
     }
 
     private fun showProxyDialog() {
         val layout = GlassUi.column(this).apply {
-            setPadding(GlassUi.dp(this@MainActivity, 20), GlassUi.dp(this@MainActivity, 12),
-                GlassUi.dp(this@MainActivity, 20), 0)
+            setPadding(
+                GlassUi.dp(this@MainActivity, 20), GlassUi.dp(this@MainActivity, 12),
+                GlassUi.dp(this@MainActivity, 20), 0
+            )
         }
-        val hostInput = EditText(this).apply {
-            layoutParams = GlassUi.matchWrap()
-            hint = "Host proxy, mis. proxy.contoh.com"
-            setText(store.proxyHost())
-        }
-        val portInput = EditText(this).apply {
-            layoutParams = GlassUi.matchWrap()
-            hint = "Port proxy"
-            inputType = InputType.TYPE_CLASS_NUMBER
-            if (store.proxyPort() > 0) setText(store.proxyPort().toString())
-        }
-        val userInput = EditText(this).apply {
-            layoutParams = GlassUi.matchWrap()
-            hint = "Username (boleh kosong)"
-            setText(store.proxyUsername())
-        }
-        val passInput = EditText(this).apply {
-            layoutParams = GlassUi.matchWrap()
-            hint = "Password (boleh kosong)"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setText(store.proxyPassword())
-        }
+        fun field(hintText: String, value: String, type: Int = InputType.TYPE_CLASS_TEXT) =
+            EditText(this).apply {
+                layoutParams = GlassUi.matchWrap()
+                hint = hintText
+                inputType = type
+                setText(value)
+                setTextColor(GlassUi.INK)
+                setHintTextColor(GlassUi.SUB)
+            }
+        val hostInput = field("Host proxy, mis. proxy.contoh.com", store.proxyHost())
+        val portInput = field(
+            "Port proxy",
+            if (store.proxyPort() > 0) store.proxyPort().toString() else "",
+            InputType.TYPE_CLASS_NUMBER
+        )
+        val userInput = field("Username (boleh kosong)", store.proxyUsername())
+        val passInput = field(
+            "Password (boleh kosong)", store.proxyPassword(),
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        )
         val showPass = CheckBox(this).apply {
             text = "Tampilkan password"
+            setTextColor(GlassUi.INK)
             setOnCheckedChangeListener { _, checked ->
                 passInput.inputType = if (checked) {
                     InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
@@ -611,35 +542,35 @@ class MainActivity : Activity() {
         layout.addView(passInput)
         layout.addView(showPass)
 
-        AlertDialog.Builder(this)
-            .setTitle("Pengaturan Proxy")
+        val dialog = ThemeManager.dialog(this)
+            .setTitle("Pengaturan proxy")
             .setView(layout)
             .setPositiveButton("Simpan") { _, _ ->
                 val host = hostInput.text.toString().trim()
                 val port = portInput.text.toString().trim().toIntOrNull() ?: 0
                 if (host.isBlank() || port !in 1..65535) {
                     toast("Host dan port proxy (1-65535) wajib valid")
+                    refreshSettings()
                     return@setPositiveButton
                 }
-                store.saveProxy(
-                    host, port,
-                    userInput.text.toString(),
-                    passInput.text.toString()
-                )
+                store.saveProxy(host, port, userInput.text.toString(), passInput.text.toString())
                 store.setProxyEnabled(true)
                 ProxySettings.apply(this)
                 refreshProxyChip()
+                refreshSettings()
                 toast("Proxy disimpan dan dinyalakan")
             }
-            .setNeutralButton("Pakai Default") { _, _ ->
+            .setNeutralButton("Pakai default") { _, _ ->
                 store.clearProxy()
                 store.setProxyEnabled(false)
                 ProxySettings.apply(this)
                 refreshProxyChip()
+                refreshSettings()
                 toast("Proxy dikosongkan (default OFF)")
             }
-            .setNegativeButton("Batal", null)
+            .setNegativeButton("Batal") { _, _ -> refreshSettings() }
             .show()
+        ThemeManager.tintDialog(dialog)
     }
 
     // ================= Export / Import =================
@@ -650,8 +581,8 @@ class MainActivity : Activity() {
             return
         }
         val formats = arrayOf("JSON CloneKu", "EditThisCookie", "Netscape cookies.txt")
-        AlertDialog.Builder(this)
-            .setTitle("Export Cookie — ${acc.displayName(svc.name)}")
+        val dialog = ThemeManager.dialog(this)
+            .setTitle("Export cookie — ${acc.displayName(svc.name)}")
             .setItems(formats) { _, which ->
                 pendingExportText = when (which) {
                     0 -> CookieIO.exportCloneKuJson(cookies)
@@ -666,6 +597,7 @@ class MainActivity : Activity() {
                 createFile(pendingExportFileName, if (which == 2) "text/plain" else "application/json")
             }
             .show()
+        ThemeManager.tintDialog(dialog)
     }
 
     private fun exportAllCookies() {
@@ -720,14 +652,20 @@ class MainActivity : Activity() {
                     toast("File kosong atau tidak bisa dibaca")
                     return
                 }
-                when {
-                    pendingSyncImport -> importSync(text)
-                    pendingImportAll -> importAll(text)
-                    pendingImportAccount != null -> importToAccount(pendingImportAccount!!, text)
-                }
+                // File rusak/format asing tidak boleh membuat aplikasi crash.
+                runCatching {
+                    when {
+                        pendingSyncImport -> importSync(text)
+                        pendingImportAll -> importAll(text)
+                        pendingImportAccount != null -> importToAccount(pendingImportAccount!!, text)
+                    }
+                }.onFailure { toast("File tidak bisa diimpor: format tidak dikenali") }
                 pendingImportAccount = null
                 pendingImportAll = false
                 pendingSyncImport = false
+                store.invalidateSessionCache()
+                refreshSettings()
+                renderList()
             }
         }
     }
@@ -756,10 +694,8 @@ class MainActivity : Activity() {
         parsed.forEach { (serviceId, number, cookies) ->
             val acc = store.accounts().firstOrNull { it.serviceId == serviceId && it.number == number }
                 ?: store.addAccount(serviceId)?.also {
-                    // Samakan nomor bila akun baru dibuat dari impor.
                     if (it.number != number) {
-                        val fixed = it.copy(number = number)
-                        store.updateAccount(fixed)
+                        store.updateAccount(it.copy(number = number))
                     }
                 }
             if (acc != null) {

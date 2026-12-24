@@ -1,27 +1,110 @@
 # CloneKu
 
-Pengelola multi-akun WebView untuk Android: Muse AI (maks 1.000 akun),
-Instagram/Facebook/TikTok/YouTube/X/Threads (maks 100), plus layanan kustom bebas.
+![Versi](https://img.shields.io/badge/versi-1.3.0-4F46E5)
+![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84)
+![Package](https://img.shields.io/badge/package-id.cloneku-64748B)
 
-## Fitur
+CloneKu itu pengelola multi-akun berbasis WebView buat Android. Saya bikin
+karena akun Muse saya banyak, dan keluar-masuk akun di browser itu capek.
+Di CloneKu tiap akun punya tempatnya sendiri: tinggal ketuk, langsung masuk
+ke sesi akun itu tanpa login ulang.
 
-- Tambah, ganti nama, favorit, cari, dan hapus akun; tab AI / Media Sosial / Akun.
-- Isolasi akun dengan tukar cookie di satu WebView bersama; minimize tanpa reload.
-- Export/import cookie per akun dan semua akun (JSON CloneKu, EditThisCookie,
-  Netscape cookies.txt) dengan merge; satu file sync antar perangkat.
-- Proxy HTTP terapan milik user (AndroidX WebKit ProxyController), default OFF.
-- Download video (tangkap blob, HttpURLConnection via proxy, DownloadManager)
-  ke `Downloads/CloneKu/`.
-- Upload file dan foto kamera di WebView; izin kamera/mikrofon hanya untuk
-  host layanan yang diizinkan.
+Layanan bawaannya Muse AI (sampai 1.000 akun), Instagram, Facebook,
+TikTok, YouTube, X, dan Threads (masing-masing sampai 100 akun). Situs lain
+bisa ditambah sendiri sebagai layanan kustom, cukup isi nama dan alamatnya.
 
-## Catatan keamanan
+![Pratinjau tampilan CloneKu tema terang dan gelap](docs/assets/pratinjau-tampilan.png)
 
-Cookie sesi tersimpan di perangkat dan ikut file export/sync — jangan bagikan
-file tersebut ke orang lain. Password proxy tidak pernah ditulis ke file
-export/sync. Aplikasi tidak membawa kredensial tertanam apa pun.
+Gambar di atas pratinjau tampilan, bukan tangkapan layar dari HP.
+
+## Isinya
+
+- Tambah akun sebanyak yang dibutuhkan, beri nama sendiri, tandai favorit,
+  cari, urutkan, dan saring daftar akun. Akun yang terakhir dibuka juga
+  tercatat, jadi gampang balik ke yang barusan dipakai.
+- Ganti akun terasa instan. CloneKu memakai satu WebView bersama dan menukar
+  cookie sesi tiap kali pindah akun, jadi tidak perlu memuat ulang dari nol.
+  Panel bisa diminimalkan dan dibuka lagi tanpa reload.
+- Tema terang, gelap, atau mengikuti sistem. Navigasinya pill melayang di
+  bawah, kartu akunnya lega, dan pengaturannya ditata ulang biar tidak
+  berdesakan.
+- Layanan kustom bisa diedit sesudah dibuat, bukan cuma dihapus lalu dibuat
+  ulang.
+- Export dan import cookie per akun maupun semua akun sekaligus. Formatnya
+  JSON CloneKu, EditThisCookie, dan Netscape cookies.txt, dan import-nya
+  merge, bukan menimpa membabi buta. Ada juga satu file sync untuk memindah
+  daftar akun beserta sesinya ke perangkat lain.
+- Proxy HTTP milikmu sendiri bisa dipasang dari pengaturan. Bawaannya mati,
+  dan tidak ada proxy atau kredensial apa pun yang tertanam di aplikasi.
+- Video yang diunduh dari halaman web tersimpan ke `Downloads/CloneKu/`.
+- Upload file dan foto dari kamera jalan di dalam WebView. Izin kamera dan
+  mikrofon hanya diberikan ke host layanan yang memang diizinkan, tautan ke
+  host luar dibuka di browser, dan error sertifikat SSL tidak pernah
+  dilewati diam-diam.
+
+Rincian tiap fitur, termasuk batas-batasnya, ada di
+[docs/fitur.md](docs/fitur.md).
+
+## Cara pakai
+
+Unduh APK dari halaman
+[Releases](https://github.com/qioceky/cloneku/releases), pasang, lalu tambah
+akun pertamamu dari tab layanan yang kamu mau. Login seperti biasa di
+halaman webnya. Sesudah itu akun tersebut tersimpan dan bisa dibuka lagi
+kapan pun tanpa login ulang, selama sesinya belum kedaluwarsa dari sisi
+layanan.
+
+Butuh Android 7.0 (API 24) atau lebih baru. Package-nya `id.cloneku`.
+
+Panduan yang lebih pelan, termasuk pindah perangkat pakai file sync, ada di
+[docs/mulai-cepat.md](docs/mulai-cepat.md).
+
+## Batas yang perlu kamu tahu
+
+Ini bagian penting, jadi saya tulis apa adanya.
+
+Isolasi antar akun di CloneKu bekerja lewat tukar cookie di satu WebView
+bersama. Cookie tiap akun terpisah dan ditukar saat pindah akun, itu yang
+membuat ganti akun cepat dan export cookie mungkin. Tapi penyimpanan web
+lainnya, yaitu localStorage dan IndexedDB, dipakai bersama antar akun dalam
+layanan yang sama. Untuk kebanyakan layanan itu tidak terasa. Kalau sebuah
+situs menyimpan data akun di localStorage, data itu bisa terbaca akun lain
+di layanan yang sama. CloneKu bukan pemisah profil sekelas aplikasi clone
+berbasis virtualisasi, dan memang tidak saya klaim begitu.
+
+Cookie sesi tersimpan apa adanya (plaintext) di perangkat, dan ikut terbawa
+di file export maupun sync. Siapa pun yang memegang file itu bisa memakai
+sesi akunmu. Simpan file export seperti kamu menyimpan kata sandi, dan
+jangan kirim ke orang lain. Password proxy tidak pernah ikut ditulis ke
+file export atau sync.
+
+Penjelasan lengkapnya ada di [docs/keamanan.md](docs/keamanan.md).
+
+## Status
+
+CloneKu aplikasi pribadi yang saya pakai sendiri dan saya buka untuk umum.
+Versi 1.3.0 merapikan tampilan dari tema Modern Minimal Soft di versi
+sebelumnya: tema terang/gelap/sistem, sortir dan filter akun, catatan
+terakhir dibuka, edit layanan kustom, pengaturan yang ditata ulang, navbar
+pill melayang, dan kartu akun baru. Fitur intinya sama seperti versi
+sebelumnya.
+
+Riwayat tiap versi ada di [CHANGELOG.md](CHANGELOG.md).
+
+## Dokumentasi
+
+- [Fitur dan batasnya](docs/fitur.md)
+- [Mulai cepat](docs/mulai-cepat.md)
+- [Keamanan dan privasi](docs/keamanan.md)
+- [Changelog](CHANGELOG.md)
 
 ## Build
 
-Build rilis dilakukan lewat GitHub Actions dengan keystore tetap (JKS) yang
-di-pin sejak rilis pertama. Package `id.cloneku`, minSdk 24, targetSdk 35.
+Build rilis dilakukan lewat GitHub Actions dengan keystore tetap yang sama
+sejak rilis pertama, jadi APK versi baru bisa dipasang menimpa versi lama.
+minSdk 24, targetSdk 35.
+
+## Lisensi
+
+Belum ada berkas lisensi di repo ini. Kode bisa dibaca dan dipelajari,
+tapi anggap saja belum ada izin pakai ulang sampai berkas lisensinya ada.

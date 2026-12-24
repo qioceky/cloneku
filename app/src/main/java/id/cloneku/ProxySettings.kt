@@ -35,9 +35,9 @@ object ProxySettings {
     fun statusText(context: Context): String {
         val store = Store(context)
         return if (store.proxyEnabled() && store.proxyHost().isNotBlank() && store.proxyPort() > 0) {
-            "Proxy ON"
+            "Proxy aktif"
         } else {
-            "Proxy OFF"
+            "Proxy mati"
         }
     }
 }
