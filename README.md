@@ -1,6 +1,6 @@
 # CloneKu
 
-![Versi](https://img.shields.io/badge/versi-1.4.0-4F46E5)
+![Versi](https://img.shields.io/badge/versi-1.4.1-4F46E5)
 ![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84)
 ![Package](https://img.shields.io/badge/package-id.cloneku-64748B)
 
@@ -86,7 +86,9 @@ Penjelasan lengkapnya ada di [docs/keamanan.md](docs/keamanan.md).
 ## Status
 
 CloneKu aplikasi pribadi yang saya pakai sendiri dan saya buka untuk umum.
-Versi 1.4.0 mengganti dialog dan pemberitahuan bawaan dengan tampilan
+Versi 1.4.1 memperbaiki panel header Beranda yang memanjang memenuhi
+layar pada 1.4.0. Versi 1.4.0 mengganti dialog dan pemberitahuan bawaan
+dengan tampilan
 sendiri yang mengikuti tema terang/gelap, lalu memperkaya visual beranda,
 kartu akun, pengaturan, dan layar WebView agar tidak terasa polos. Fitur
 intinya sama seperti versi sebelumnya, dan data dari versi lama tetap

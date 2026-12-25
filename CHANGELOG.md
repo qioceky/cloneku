@@ -2,6 +2,16 @@
 
 Semua perubahan penting CloneKu dicatat di sini, versi terbaru di atas.
 
+## [1.4.1] - 2026-12-25
+
+### Diperbaiki
+
+- Panel header Beranda tidak lagi memanjang memenuhi layar. Pada 1.4.0
+  dekorasi latar header ikut menentukan tinggi panel, sehingga statistik,
+  pencarian, daftar layanan, dan navbar terdorong keluar layar dan yang
+  terlihat hanya header di atas ruang kosong. Dekorasi kini tidak
+  menentukan ukuran panel; tinggi header mengikuti isinya.
+
 ## [1.4.0] - 2026-12-24
 
 Dialog, pemberitahuan, dan tampilan dirapikan agar konsisten di tema

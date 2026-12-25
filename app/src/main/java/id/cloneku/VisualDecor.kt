@@ -454,6 +454,21 @@ object VisualDecor {
         }
 
     private class DecorView(context: Context, private val dots: Boolean) : View(context) {
+
+        /**
+         * Dekorasi tidak boleh menentukan ukuran induk. Tanpa ini, anak
+         * MATCH_PARENT di dalam FrameLayout WRAP_CONTENT (panel header
+         * Beranda) diukur sebesar ruang yang tersedia, panel memanjang
+         * memenuhi layar, dan statistik/pencarian/daftar/navbar terdorong
+         * keluar layar (bug v1.4.0 dari screenshot pengguna). Ukuran ukur
+         * nol membuat tinggi panel ditentukan kontennya; saat layout,
+         * FrameLayout tetap merentangkan anak MATCH_PARENT ini memenuhi
+         * panel, jadi blob/titik tetap tergambar penuh.
+         */
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            setMeasuredDimension(0, 0)
+        }
+
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val dark = isDark()
         private val accentBlob = withAlpha(GlassUi.ACCENT, if (dark) 54 else 34)
